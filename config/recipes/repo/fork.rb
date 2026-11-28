@@ -19,7 +19,7 @@ if monorepo or repository.include?('libs/')
 
     req.call("#{fork}/pulls", method: Net::HTTP::Post,
       body: { title: "Staging Pull Request", body: "Created automatically for deployment.", head: "main", base: "release" }
-    ) if monorepo or (not Env.bootstrap?(self))
+    ) if monorepo == Env.bootstrap?(self) # monorepo if bootstrap and libraries unless bootstrap
   end end
 
 end

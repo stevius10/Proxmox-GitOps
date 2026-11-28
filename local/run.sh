@@ -13,22 +13,36 @@ pre() { set -eo pipefail
 }; pre
 
 arg() { while [[ $# -gt 0 ]]; do case "$1" in
-
-  -d|--debug)       LOG_LEVEL="debug" ;; -r|--restart) RESTART="true" ;;
+  -d|--debug)       LOG_LEVEL="debug" ;;
+  -r|--restart)     RESTART="true" ;;
+  -i|--init)        [[ $# -gt 1 ]] && INIT="$2" && shift ;;
   -l|--log-level)   [[ $# -gt 1 ]] && LOG_LEVEL="$2" && shift ;;
   -p|--port)        [[ $# -gt 1 ]] && PORT="$2" && shift ;;
   -s|--suffixes)    [[ $# -gt 1 ]] && SUFFIXES="$2" && shift ;;
-  -h|--help)        echo -e "\n./$SCRIPT [OPTIONS] [<lib>] [-h|--help]"; echo -e "  -l, --log-level <level>\n  -p, --port <port>\n  -s, --suffixes <list>\n  -d, --debug\n  -r, --restart"
+  -h|--help)        echo -e "\n./$SCRIPT [OPTIONS] [<lib>] [-h|--help]"; echo -e "  -l, --log-level <level>\n  -p, --port <port>\n  -s, --suffixes <list>\n  -d, --debug\n  -r, --restart\n  -i, --init"
                     echo -e "\nUsage:\n  ./$SCRIPT --debug --restart broker\n  ./$SCRIPT -s \"customize\" -l error\n  ./$SCRIPT sync\n"; exit 0 ;;
   sync)  # req. preassigned keys (/local/share/.keys/{ID})
     source ./container.env || source ../container.env || true ;;
 
   -*) ;; *) [[ -z "$LIB" || "$LIB" == "config" ]] && LIB="$1" ;; esac; shift; done
-}
-LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; SCRIPT="$(basename "$0")"; arg "$@";
+}; LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; SCRIPT="$(basename "$0")"; arg "$@";
+
+init() { local recipe lib
+  keys() { local dir="${LOCAL}/share/.keys" id key pub pt pb dt db ids=(); command -v ssh-keygen >/dev/null || return 0;
+    generate() { rm -f -- "$key" "$key.pub" && ssh-keygen -q -t ed25519 -N "" -f "$key" </dev/null >/dev/null 2>&1 && ids+=("$id") || log "init" "cannot create key $id"; }
+    while IFS= read -r id; do
+      [[ -n "$id" ]] || continue; key="${dir}/${id}"
+      { pub=$(ssh-keygen -y -P "" -f "$key" </dev/null 2>/dev/null) && { read -r pt pb _ < "$key.pub"; } 2>/dev/null && read -r dt db _ <<< "$pub" && [[ -n "$db" && "$dt $db" == "$pt $pb" ]]; } || generate
+    done < <(find . -type f -name '*.env' -not -path './.git/*' -exec bash -c 'for f; do ( source "$f" && [[ "${ID:-}" =~ ^[0-9]+$ ]] && echo "$ID"; ); done; ' _ {} + | sort -u)
+    if (( ${#ids[@]} )); then log "init" "./local/share (${ids[*]})"; fi
+  }; mkdir -p "${LOCAL}/share"/{.certs/.lego,.local,.keys,snapshots}
+  for recipe in ./libs/*/recipes/*.rb; do
+    [[ -f "$recipe" ]] || continue; grep -Eq 'Utils\.snapshot([[:space:](]|$)' "$recipe" || continue
+    lib="${recipe#./libs/}"; mkdir -p "${LOCAL}/share/snapshots/${lib%%/*}" || true
+  done; keys
+}; [[ -d "${LOCAL}/share" || "${INIT:-true}" == "true" ]] && init
 
 NAME="$(basename "$(pwd)${LIB:+/config/libs/$LIB}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]//g')"
-LIB="${LIB:-config}"; LOCAL="./local"
 CONFIG=$(cfg "${LOCAL}" || cfg "./libs/${LIB:-config}" || true)
 LIBS="['/tmp/config','/tmp/config/libs']"
 

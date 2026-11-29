@@ -2,8 +2,8 @@ name_repo = @name_repo; repository = @repository; monorepo = @monorepo
 
 if monorepo or repository.include?('libs/')
 
-  main = "#{node['git']['api']['endpoint']}/repos/#{node['git']['org']['main']}/#{@name_repo}"
-  fork = "#{node['git']['api']['endpoint']}/repos/#{node['git']['org']['stage']}/#{@name_repo}"
+  main = "#{node['git']['api']['endpoint']}/repos/#{node['git']['org']['main']}/#{name_repo}"
+  fork = "#{node['git']['api']['endpoint']}/repos/#{node['git']['org']['stage']}/#{name_repo}"
 
   req = ->(path, method: Net::HTTP::Get, body: nil, expect: nil, raise: nil) do
     Utils.request(path, method: method, body: body&.to_json, **({ user: @login, pass: @password }), headers: Constants::HEADER_JSON, log: true, expect: expect, raise: raise)
@@ -19,7 +19,7 @@ if monorepo or repository.include?('libs/')
 
     req.call("#{fork}/pulls", method: Net::HTTP::Post,
       body: { title: "Staging Pull Request", body: "Created automatically for deployment.", head: "main", base: "release" }
-    ) if monorepo == Env.bootstrap?(self) # monorepo if bootstrap and libraries unless bootstrap
+    ) unless Env.bootstrap?(self) # if monorepo == Env.bootstrap?(self) # monorepo if bootstrap and libraries unless bootstrap
   end end
 
 end

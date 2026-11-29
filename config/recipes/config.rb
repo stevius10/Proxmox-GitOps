@@ -1,5 +1,5 @@
-@login    = ( login    = node.run_state['user_login'].presence    || Env.get(self, 'user_login') )
-@password = ( password = node.run_state['user_password'].presence || Env.get(self, 'user_password') )
+login     = (node.run_state['user_login']    ||= Env.get(self, 'user_login'))
+password  = (node.run_state['user_password'] ||= Env.get(self, 'user_password'))
 
 # User configuration
 

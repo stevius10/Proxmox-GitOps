@@ -9,7 +9,7 @@ ruby_block 'git_auto_deploy' do block do
   begin
     Clients::Git.new(node['git']['api']['endpoint'], login, password).run_task("deploy")
   ensure
-    Env.set_variable(self, node['git']['env']['deploy'], "false", owner: Default.main)
+    Env.set_variable(self, node['git']['var']['deploy'], "false", owner: Default.main)
   end end
   only_if { Env.get_variable(self, node['git']['var']['deploy'], owner: Default.main).condition }
 end

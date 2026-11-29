@@ -18,16 +18,15 @@ execute "create_samba_#{login}" do
   not_if "pdbedit -L | grep -w #{login}"
 end
 
-ruby_block "share_workspace_directories_with_login" do block do
-  Common.directories(self, dirs, owner: login, group: node['share']['group'], mode: '2775')
-end end
-
 include 'workspace.rb'
 
 dirs.each do |path|
-  execute "chown_#{login}_#{path}" do
-    command "sudo find #{path} -mindepth 1 -not -path '#{path}/.keys*' -exec chown -R #{login}:#{node['share']['group']} {} + || true"
-    ignore_failure true # depends on filesystem
+  execute "share_permissions_#{path}" do
+    command [
+      "sudo chmod 2775 #{path} || sudo chmod 0775 #{path} || true",
+      "sudo find #{path} -mindepth 1 -not -path '#{path}/.keys*' -exec chown -R #{login}:#{node['share']['group']} {} + || true" ].join('; ')
+    only_if { ::Dir.exist?(path) }
+    ignore_failure true
   end
 end
 

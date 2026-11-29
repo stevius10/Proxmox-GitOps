@@ -53,11 +53,10 @@ DOCKER_IMAGE="$(basename "$(pwd)" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9
 DOCKER_FILE="${LOCAL}/Dockerfile"; DOCKER_WAIT="${DOCKER_WAIT:-3}"
 DOCKER_CONTAINER="${LIB:-"$NAME"}"
 
-HASH_BASE=$(find "base" -type f -not -path "*/.git/*" -not -path "*/roles/container/*" -print0 | sort -z | xargs -0 md5sum | md5sum | awk '{print $1}')
-HASH_SHARE=$([[ -d "${LOCAL}/share" ]] && find "${LOCAL}/share" -type f -print0 | sort -z | xargs -0 md5sum | md5sum | awk '{print $1}' || true)
-HASH_SUM=$(echo "$(md5sum "$DOCKER_FILE" | awk '{print $1}')${HASH_BASE}${HASH_SHARE}" | md5sum | awk '{print $1}')
-HASH_FILE="${LOCAL}/.local.hash"
-HASH_STORED=$(cat "$HASH_FILE" 2>/dev/null || true)
+HASH_BASE=$(find "base" -type f -not -path "*/.git/*" -not -path "*/roles/container/*" -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 md5sum 2>/dev/null | awk '{print $1}' | md5sum | awk '{print $1}')
+HASH_SHARE=$(find "${LOCAL}/share" -type f -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 md5sum 2>/dev/null | awk '{print $1}' | md5sum | awk '{print $1}')
+HASH_SUM=$(printf '%s%s%s' "$(md5sum "$DOCKER_FILE" | awk '{print $1}')" "$HASH_BASE" "$HASH_SHARE" | md5sum | awk '{print $1}')
+HASH_STORED=$(docker image inspect --format '{{ index .Config.Labels "dev.local.hash" }}' "$DOCKER_IMAGE" 2>/dev/null || true)
 
 case "$(uname -m)" in aarch64|arm64) TARGETARCH="arm64" ;; x86_64) TARGETARCH="amd64" ;; *) TARGETARCH="amd64" ;; esac;
 export DOCKER_DEFAULT_PLATFORM="${DOCKER_DEFAULT_PLATFORM:-linux/$TARGETARCH}"
@@ -72,8 +71,7 @@ fi
 
 if [[ -z "$(docker images -q "${DOCKER_IMAGE}")" || "$HASH_STORED" != "$HASH_SUM" ]]; then
     log "container" "image"
-    docker build --no-cache --build-arg TARGETARCH="$TARGETARCH" -t "$DOCKER_IMAGE" -f "$DOCKER_FILE" "$(pwd)" || err "container: build"
-    echo "$HASH_SUM" > "$HASH_FILE"
+    docker build --build-arg TARGETARCH="$TARGETARCH" --label "dev.local.hash=$HASH_SUM" -t "$DOCKER_IMAGE" -f "$DOCKER_FILE" "$(pwd)" || err "container: build"
 fi
 
 log "container" "start"

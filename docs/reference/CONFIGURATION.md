@@ -1,75 +1,115 @@
-## Configuration Reference
-* [General Configuration](#general-configuration)
-* [Global Environment](#global-environment)
-* [Container Environment](#container-environment)
-* [Advanced Configuration](#advanced-configuration)
-    * [Persistence](#persistence)
-    * [Reverse Proxy](#reverse-proxy)
+## Configuration
 
-The configuration for `Proxmox-GitOps` and the container libraries is split into several files.
+- [Getting Started](#getting-started)
+  - [Configure Credentials](#configure-credentials)
+  - [Deployment and Automation](#deployment-and-automation)
+- [Configuration Reference](#configuration-reference)
+  - [General Configuration](#general-configuration)
+  - [Global Environment](#global-environment)
+  - [Container Resources](#container-resources)
+- [Advanced Configuration](#advanced-configuration)
+  - [Persistence](#persistence)
+  - [Reverse Proxy](#reverse-proxy)
 
-### General Configuration
+### Getting Started
 
-General **Proxmox VE configuration** and **credentials** (`./local/config.json` or `./local/config.local.json`):
+Edit the configuration according to [Deployment](../../README.md#deployment).
+
+#### Configure Credentials
+
+```bash
+jq '
+  .proxmox.host = "192.168.178.100" |
+  .credentials.user = "root@pam" |
+  .credentials.password = "GITOPS.PM" |
+  .user.login = "steven" |
+  .user.password = "gitops.pm"
+' local/config.json > local/config.local.json
+```
+
+#### Deployment and Automation
+
+Run `./local/run.sh` to start the local Docker environment.
+
+* If `auto.deploy` (`./local/config.json` or `./local/config.local.json`) is set to `true`, `./local/run.sh` will deploy `Proxmox-GitOps` to PVE as `config` container, and subsequently deploy the container libraries (`/libs`) from within the `config` container itself.
+* Otherwise, the container deployment must be triggered manually by accepting the Pull Request, either via `http://localhost:8080/main/config` or directly from the `config` container for the respective container library.
+
+### Configuration Reference
+
+#### General Configuration
+
+General **configuration** and **credentials** (`./local/config.json` or `./local/config.local.json`):
 
 ```json
 {
-  
   "proxmox": {
-    "host":       "(set)", 
-    "node":       "(adjust)",
-    "gateway":    "(adjust)",
-    "mask":       "(adjust)",
-    "interface":  "(adjust)",
-    "bridge":     "(adjust)",
+    "host": "(set)",
+    "node": "(adjust)",
+    "gateway": "(adjust)",
+    "mask": "(adjust)",
+    "interface": "(adjust)",
+    "bridge": "(adjust)",
+    "storage": "(adjust)",
+    "template": "(adjust)"
+  },
 
-    "storage":    "(adjust)",
-    "template":   "(adjust)"
-  },
-  
   "credentials": {
-    "user":       "root@pam",
-    "password":   "(set)"
+    "user": "(set)",
+    "password": "(set)"
   },
-  
+
   "user": {
-    "login":      "steven",
-    "password":   "glitch"
+    "login": "(set)",
+    "password": "(set)"
+  },
+
+  "auto": {
+    "deploy": "(adjust)",
+    "stage": "(adjust)"
   },
 
   "settings": {
-    "timezone":   "Europe/Berlin"
+    "timezone": "(adjust)"
   }
-
 }
 
 ```
 
-### Global Environment
+#### Global Environment
 
-`Proxmox-GitOps` centralizes configuration via Git. It leverages `Utils.Env` to access environment variables, which are initially set by `./globals.json` or `./globals.local.json`. 
+`Proxmox-GitOps` centralizes configuration via environment set in [`globals.json`](../../globals.json) (or `globals.local.json`) and [`globals.stage.json`](../../globals.stage.json) (or `globals.stage.local.json`) for stage-specific values.
 
-### Container Environment
+Example `globals.json`:
 
-Defines resource allocation for the `Proxmox-GitOps` control plane and container libraries.
+```json
+{
+  "LIBS_BROKER_ENDPOINT": "mqtt://192.168.178.109:1883",
+  "LIBS_BRIDGE_ADAPTER": "zstack",
+  "LIBS_BRIDGE_SERIAL": "/dev/serial/by-id/"
+}
 
-- `./container.env` or `./container.local.env`
-- `./libs/{lib}/container[.local|.stage].env`
+```
+
+#### Container Resources
+
+Configure `Proxmox-GitOps` resource allocation in `container.env` (or `./container.local.env`) and container libraries resource allocation in `./libs/{lib}/container[.local|.stage].env`.
 
 ```dotenv
 IP="192.168.178.***"
 ID="***"
-...
 MOUNT="/mnt/..:/share/.."
+...
 ```
 
 ### Advanced Configuration
 
 #### Persistence
-The control plane `config` defines the (network) `/share`.
+
+Proxmox-GitOps (`config`) defines the (network) `/share`.
 
 * Create `./local/share/` to override the `Proxmox-GitOps` generated default share (e.g., to fix keys or set specific snapshots).
-```
+
+```text
 tree -a ./local/share
 ./local/share
 ├── .certs
@@ -86,20 +126,23 @@ tree -a ./local/share
     │   ├── assistant-260420.tar.gz
     └── bridge
         ├── bridge-260420.tar.gz
+
 ```
 
 * Snapshots are automatically restored via `Utils.snapshot` and written to `/share/snapshots/{lib}/` by the `snapshot` pipeline.
 
 #### Reverse Proxy
+
 The Caddy-based reverse proxy dynamically includes configuration files via `./libs/proxy/templates/Caddyfile`:
 
-  ```erb
-  <%= domain %> {
-      import <%= @config_dir %>/*<%= hostname %>.caddy
-     ...
-  } <% end -%>
-  import <%= @config_dir %>/*.local.caddy
-  ```
+```erb
+<%= domain %> {
+  import <%= @config_dir %>/*<%= hostname %>.caddy
+  ...
+} <% end -%>
+import <%= @config_dir %>/*.local.caddy
+
+```
 
 You can inject custom logic via `.caddy` and `.local.caddy` files, for example in `./libs/proxy/files/default/config/10-assistant.local.caddy`:
 

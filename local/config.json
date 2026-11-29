@@ -1,29 +1,35 @@
 {
 
-  "proxmox": {
-    "host":       "192.168.178.",
-    "node":       "pve",
-    "gateway":    "192.168.178.1",
-    "mask":       "24",
-    "interface":  "eth0",
-    "bridge":     "vmbr0",
+    "proxmox": {
+        "host":       "",
+        "node":       "pve",
+        "gateway":    "192.168.178.1",
+        "mask":       "24",
+        "interface":  "eth0",
+        "bridge":     "vmbr0",
 
-    "storage":    "local:vztmpl",
-    "template":   "debian-13-standard_13.6-1"
-  },
+        "storage":    "local:vztmpl",
+        "template":   "debian-13-standard_13.6-1"
+    },
 
-  "credentials": {
-    "user":       "root@pam",
-    "password":   ""
-  },
+    "credentials": {
+        "user":       "root@pam",
+        "password":   ""
+    },
 
-  "user": {
-    "login":      "",
-    "password":   ""
-  },
+    "user": {
+        "login":      "",
+        "password":   ""
+    },
 
-  "settings": {
-    "timezone":   "Europe/Berlin"
-  }
+    "auto": {
+        "deploy":     "false",
+        "stage":      "main"
+    },
+
+    "settings": {
+        "locale":     "en_US.UTF-8",
+        "timezone":   "Etc/UTC"
+    }
 
 }

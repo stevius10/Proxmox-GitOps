@@ -78,7 +78,7 @@ jobs:
       - name: Mock config.json
         run: |
           cat <<EOF > ./local/config.json
-          {"credentials":{"user":"root@pam","password":"gitops.pm"},"proxmox":{"host":"localhost","node":"pve","gateway":"192.168.178.1","mask":"24","interface":"eth0","bridge":"vmbr0","storage":"local:vztmpl","template":"debian-13"},"settings":{"timezone":"Europe/Berlin"},"user":{"login":"proxmox","password":"gitops"}}
+          {"credentials":{"user":"root@pam","password":"gitops.pm"},"proxmox":{"host":"localhost","node":"pve","gateway":"192.168.178.1","mask":"24","interface":"eth0","bridge":"vmbr0","storage":"local:vztmpl","template":"debian-13"},"settings":{"timezone":"Europe/Berlin"},"user":{"login":"proxmox","password":"gitops"},"auto":{"deploy":"false","stage":"main"}}
           EOF
 
       - name: Update sources

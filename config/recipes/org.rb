@@ -5,16 +5,11 @@ password  = (node.run_state['user_password'] ||= Env.get(self, 'user_password'))
 
   ruby_block "config_#{org}_variables" do
     action :nothing
-    block do [
-      [ node['git']['conf']['defaults'], false ],
-      [ node['git']['conf']['secrets'], true ],
-      [ node['git']['conf']['environment']
-         .map { |file| Utils.mapping(file) }.reduce({}, :merge!).compact
-         .each { |key, value| node.default[key] = value }.keys,
-       false ]
-    ].each do |keys, secret|
-        Env.dump(self, *keys, owner: org, secret: secret)
-      end
+    block do
+      Env.dump(self, *node['git']['env']['defaults'], owner: org)
+      Env.dump(self, *node['git']['env']['secrets'], owner: org, secret: true)
+      Env.dump(self, *((Array(node['git']['env'][org]).map { |file| Utils.mapping(file) }.reduce({}, :merge!)).compact.each { |k, v| node.default[k] = v }.keys), owner: org)
+      Env.set_variable(self, Constants::ENV_STAGE, org, owner: org)
     end
   end
 
@@ -27,6 +22,10 @@ password  = (node.run_state['user_password'] ||= Env.get(self, 'user_password'))
   end
 
 end
+
+ruby_block "config_main_auto" do block do
+    Env.dump(self, ['auto'], owner: Default.main)
+end end
 
 ruby_block "config_#{node['git']['org']['tasks']}_dependencies" do
   block do

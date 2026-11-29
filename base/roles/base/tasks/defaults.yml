@@ -19,7 +19,6 @@
       ansible.builtin.copy:
         content: |
           LANG={{ locale }}
-          LC_ALL=C.UTF-8
         dest: /etc/default/locale
         owner: root
         group: root

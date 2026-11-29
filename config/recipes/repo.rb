@@ -1,12 +1,11 @@
 require 'find'
 require 'fileutils'
 
-@login    ||= node.run_state['user_login'].presence    || Env.get(self, 'user_login')
-@password ||= node.run_state['user_password'].presence || Env.get(self, 'user_password')
-source = ENV['PWD'] || Dir.pwd
+@login     = (node.run_state['user_login']    ||= Env.get(self, 'user_login'))
+@password  = (node.run_state['user_password'] ||= Env.get(self, 'user_password'))
 
 Common.directories(self, [( @destination  = node['git']['dir']['workspace'] ), ( working = "#{@destination}/workdir")], recreate: true)
-
+source = ENV['PWD'] || Dir.pwd
 
 (repositories = node['git']['conf']['repo']
   .flat_map { |r| (r == './libs') ? Dir.glob(File.join(source, r, '*')).select { |d| File.directory?(d) }.map { |p| p.sub(source, '.') } : r }

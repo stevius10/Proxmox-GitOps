@@ -10,6 +10,7 @@
 - [Advanced Configuration](#advanced-configuration)
   - [Persistence](#persistence)
   - [Reverse Proxy](#reverse-proxy)
+  - [Optional](#optional)
 
 ### Getting Started
 
@@ -93,13 +94,23 @@ Example `globals.json`:
 
 #### Container Resources
 
-Configure `Proxmox-GitOps` resource allocation in `container.env` (or `./container.local.env`) and container libraries resource allocation in `./libs/{lib}/container[.local|.stage].env`.
+`Proxmox-GitOps` resource allocation can be adjusted via `container.env` (or `./container.local.env`): 
 
 ```dotenv
-IP="192.168.178.***"
-ID="***"
-MOUNT="/mnt/..:/share/.."
-...
+# container.env
+IP="192.168.178.254"
+ID="100"
+```
+
+```dotenv
+# container.local.env
+MOUNT="/mnt/ext:/share/files" # proxmox mountpoint, e. g. for external devices
+```
+
+Container libraries resource allocation can be adjusted via  `./libs/{lib}/container[.local|.stage].env`:  
+
+```dotenv
+MOUNT="share" # mount proxmox-gitops default share
 ```
 
 ### Advanced Configuration
@@ -130,7 +141,9 @@ tree -a ./local/share
 
 ```
 
-* Snapshots are automatically restored via `Utils.snapshot` and written to `/share/snapshots/{lib}/` by the `snapshot` pipeline.
+* Run the default container library pipeline for `snapshot` to create a snapshot written to `/share/snapshots/{lib}/`. 
+
+* Snapshots are automatically restored from `/share/snapshots/{lib}/` (can be defined via `./local/share/snapshots/{lib}/`). 
 
 #### Reverse Proxy
 
@@ -155,3 +168,11 @@ proxmox.gitops.pm {
     import default assistant 192.168.178.110:8123
 }
 ```
+
+#### Optional
+
+- `./globals.local.json`
+- `./libs/{lib}/container.local.env`
+- `./libs/proxy/files/default/config/10-assistant.local.caddy`
+- `./local/config.local.json`
+- `./container.local.env`

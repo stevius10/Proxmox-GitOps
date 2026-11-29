@@ -69,6 +69,7 @@ General **configuration** and **credentials** (`./local/config.json` or `./local
   },
 
   "settings": {
+    "locale": "(adjust)", 
     "timezone": "(adjust)"
   }
 }

@@ -48,7 +48,7 @@ default['git']['var']['deploy']       = 'AUTO_DEPLOY'
 default['git']['var']['stage']        = 'AUTO_STAGE'
 
 default['runner']['app']['mirror']    = 'https://dl.gitea.com/gitea-runner/'
-default['runner']['app']['version']   = '6.0.1'  # latest: Utils.request(node['runner']['app']['mirror']).body.scan(/[0-9]+\.[0-9]+\.[0-9]+/).uniq.max_by { |v| Gem::Version.new(v) }
+default['runner']['app']['version']   = '6.1.0'  # latest: Utils.request(node['runner']['app']['mirror']).body.scan(/[0-9]+\.[0-9]+\.[0-9]+/).uniq.max_by { |v| Gem::Version.new(v) }
 
 default['runner']['dir']['app']       = '/app/runner'
 default['runner']['conf']['label']    = 'shell'

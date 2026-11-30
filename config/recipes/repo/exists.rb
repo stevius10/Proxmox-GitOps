@@ -11,8 +11,8 @@ end
 
 execute "repo_#{name_repo}_exists_snapshot" do
   command <<-EOH
-    if git ls-remote ssh://#{node['app']['user'] }@#{node['git']['host']['ssh']}/#{node['git']['org']['main']}/#{name_repo}.git HEAD | grep -q .; then
-      git clone --recurse-submodules ssh://#{node['app']['user'] }@#{node['git']['host']['ssh']}/#{node['git']['org']['main']}/#{name_repo}.git #{path_working}
+    if git ls-remote ssh://#{node['app']['user']}@#{node['git']['host']['ssh']}/#{node['git']['org']['main']}/#{name_repo}.git HEAD | grep -q .; then
+      git clone --recurse-submodules ssh://#{node['app']['user']}@#{node['git']['host']['ssh']}/#{node['git']['org']['main']}/#{name_repo}.git #{path_working}
       cd #{path_working} && git submodule update --init --recursive
       find . -type d -name .git -exec rm -rf {} +
     else

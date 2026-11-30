@@ -10,7 +10,6 @@ module Constants
   }
 
   ENV_STAGE = 'STAGE'
-  ENV_LOCAL_KEYS_SECRET = %w[user password token secret].freeze
 
   HEADER_JSON = {
     'Content-Type' => 'application/json',

@@ -25,9 +25,9 @@ RUN ansible-galaxy collection install community.general community.proxmox --forc
 RUN mkdir -p /app/.ssh /share/.certs /share/.keys
 RUN ssh-keygen -t ed25519 -f "/share/.keys/${ID}" -N ''
 
-COPY ../base/roles ${ANSIBLE_ROLES_PATH}
+COPY base/roles ${ANSIBLE_ROLES_PATH}
 RUN ansible localhost -m include_role -a name=base \
-    -e "ip=${IP}" -e "id=${ID}" -e "SHARE=/share" -e "configure_ssh=0" -e "arch=${TARGETARCH}" \
+    -e "ip=${IP}" -e "id=${ID}" -e "DIR_SHARE=/share" -e "configure_ssh=0" -e "update_system=true" -e "arch=${TARGETARCH}" \
     -e "private_key='$(cat /share/.keys/${ID})\n'" -e "public_key='$(cat /share/.keys/${ID}.pub)\n'"
 
 RUN chown -R app:config /app

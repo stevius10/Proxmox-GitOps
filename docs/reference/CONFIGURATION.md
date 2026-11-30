@@ -32,8 +32,8 @@ jq '
 
 Run `./local/run.sh` to start the local Docker environment.
 
-* If `auto.deploy` (`./local/config.json` or `./local/config.local.json`) is set to `true`, `./local/run.sh` will deploy `Proxmox-GitOps` to PVE as `config` container, and subsequently deploy the container libraries (`/libs`) from within the `config` container itself.
-* Otherwise, the container deployment must be triggered manually by accepting the Pull Request, either via `http://localhost:8080/main/config` or directly from the `config` container for the respective container library.
+* If `auto.deploy` (`./local/config.json` or `./local/config.local.json`)  is set to `true`, `./local/run.sh`  deploys `Proxmox-GitOps` to Proxmox VE as the `config` container, which then deploys the container libraries (`/libs`).
+* Otherwise, trigger the deployment manually by accepting the pull request, either at `http://localhost:8080/main/config` or in the `config` container for the respective container library.
 
 ### Configuration Reference
 
@@ -70,7 +70,7 @@ General **configuration** and **credentials** (`./local/config.json` or `./local
   },
 
   "settings": {
-    "locale": "(adjust)", 
+    "locale": "(adjust)",
     "timezone": "(adjust)"
   }
 }
@@ -79,7 +79,7 @@ General **configuration** and **credentials** (`./local/config.json` or `./local
 
 #### Global Environment
 
-`Proxmox-GitOps` centralizes configuration via environment set in [`globals.json`](../../globals.json) (or `globals.local.json`) and [`globals.stage.json`](../../globals.stage.json) (or `globals.stage.local.json`) for stage-specific values.
+`Proxmox-GitOps` centralizes configuration via environment variables set in [`globals.json`](../../globals.json) (or `globals.local.json`) and, for stage-specific values, [`globals.stage.json`](../../globals.stage.json) (or `globals.stage.local.json`).
 
 Example `globals.json`:
 
@@ -94,7 +94,7 @@ Example `globals.json`:
 
 #### Container Resources
 
-`Proxmox-GitOps` resource allocation can be adjusted via `container.env` (or `./container.local.env`): 
+`Proxmox-GitOps` resource allocation is adjusted via `container.env` (or `./container.local.env`):
 
 ```dotenv
 # container.env
@@ -104,10 +104,10 @@ ID="100"
 
 ```dotenv
 # container.local.env
-MOUNT="/mnt/ext:/share/files" # proxmox mountpoint, e. g. for external devices
+MOUNT="/mnt/ext:/share/files" # proxmox mountpoint, e.g., for external devices
 ```
 
-Container libraries resource allocation can be adjusted via  `./libs/{lib}/container[.local|.stage].env`:  
+Container library resource allocation is adjusted via `./libs/{lib}/container[.local|.stage].env`:
 
 ```dotenv
 MOUNT="share" # mount proxmox-gitops default share
@@ -117,9 +117,9 @@ MOUNT="share" # mount proxmox-gitops default share
 
 #### Persistence
 
-Proxmox-GitOps (`config`) defines the (network) `/share`.
+Proxmox-GitOps (`config`) provides the (network) share `/share`.
 
-* Create `./local/share/` to override the `Proxmox-GitOps` generated default share (e.g., to fix keys or set specific snapshots).
+* `./local/run.sh` initializes `./local/share/` to override the generated default share, e.g., to pin keys or provide snapshots.
 
 ```text
 tree -a ./local/share
@@ -141,9 +141,9 @@ tree -a ./local/share
 
 ```
 
-* Run the default container library pipeline for `snapshot` to create a snapshot written to `/share/snapshots/{lib}/`. 
+* Run the container library's `snapshot` pipeline to write a snapshot to `/share/snapshots/{lib}/`.
 
-* Snapshots are automatically restored from `/share/snapshots/{lib}/` (can be defined via `./local/share/snapshots/{lib}/`). 
+* Snapshots are restored automatically from `/share/snapshots/{lib}/` (provided via `./local/share/snapshots/{lib}/`).
 
 #### Reverse Proxy
 
@@ -158,7 +158,7 @@ import <%= @config_dir %>/*.local.caddy
 
 ```
 
-You can inject custom logic via `.caddy` and `.local.caddy` files, for example in `./libs/proxy/files/default/config/10-assistant.local.caddy`:
+Custom logic can be injected via `.caddy` and `.local.caddy` files, e.g., `./libs/proxy/files/default/config/10-assistant.local.caddy`:
 
 ```caddy
 proxmox.gitops.pm {

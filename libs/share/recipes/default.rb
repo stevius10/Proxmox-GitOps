@@ -1,5 +1,6 @@
-login    = Env.get(self, 'user_login')
-password = Env.get(self, 'user_password')
+login     = ( @login    = Env.get(self, 'user_login') )
+password  = ( @password = Env.get(self, 'user_password') )
+
 dirs     = Array(node.dig('share', 'mount')).compact.uniq
 
 Env.dump(self, *Default.defaults(self), repo: Default.name(self))

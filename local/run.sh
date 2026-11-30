@@ -8,7 +8,7 @@ cfg() { local lib="${1:-}"
 
 pre() { set -eo pipefail
   command -v docker >/dev/null || err "missing docker"
-  command -v md5sum >/dev/null || function md5sum() { md5 -q "$1"; } || err "`md5` missing";
+  command -v md5sum >/dev/null || function md5sum() { md5 -q "$1"; } || err "missing md5";
   if [[ "$(basename "$(pwd)")" == "local" ]]; then cd ..; fi
 }; pre
 

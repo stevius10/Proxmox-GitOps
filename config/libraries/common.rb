@@ -13,13 +13,13 @@ module Common
   end
 
   def self.directories(ctx, dirs, opts = {})
-    dirs = Array(dirs).compact.uniq
-    owner     = opts[:owner]      || Default.user
-    group     = opts[:group]      || Default.group
-    mode      = opts[:mode]       || '0755'
-    recursive = opts[:recursive]  || true
-    ignore_failure = !!opts[:ignore_failure]
-    recreate  = !!opts[:recreate] || false
+    dirs            = Array(dirs).compact.uniq
+    owner           = opts[:owner] || Default.user
+    group           = opts[:group] || Default.group
+    mode            = opts[:mode] || '0755'
+    recursive       = opts.fetch(:recursive, true)
+    recreate        = !!opts[:recreate]
+    ignore_failure  = !!opts[:ignore_failure]
 
     if recreate
       sort_dir(dirs).each { |dir| delete_dir(ctx, dir) }

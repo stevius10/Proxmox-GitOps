@@ -56,7 +56,7 @@ DOCKER_CONTAINER="${LIB:-"$NAME"}"
 HASH_BASE=$(find "base" -type f -not -path "*/.git/*" -not -path "*/roles/container/*" -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 md5sum 2>/dev/null | awk '{print $1}' | md5sum | awk '{print $1}')
 HASH_SHARE=$(find "${LOCAL}/share" -type f -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 md5sum 2>/dev/null | awk '{print $1}' | md5sum | awk '{print $1}')
 HASH_SUM=$(printf '%s%s%s' "$(md5sum "$DOCKER_FILE" | awk '{print $1}')" "$HASH_BASE" "$HASH_SHARE" | md5sum | awk '{print $1}')
-HASH_STORED=$(docker image inspect --format '{{ index .Config.Labels "dev.local.hash" }}' "$DOCKER_IMAGE" 2>/dev/null || true)
+IMAGE_REF="${DOCKER_IMAGE}:${HASH_SUM}"
 
 case "$(uname -m)" in aarch64|arm64) TARGETARCH="arm64" ;; x86_64) TARGETARCH="amd64" ;; *) TARGETARCH="amd64" ;; esac;
 export DOCKER_DEFAULT_PLATFORM="${DOCKER_DEFAULT_PLATFORM:-linux/$TARGETARCH}"
@@ -69,16 +69,16 @@ if docker ps -a --format '{{.Names}}' | grep -q "^${DOCKER_CONTAINER}$"; then
     sleep "$DOCKER_WAIT"
 fi
 
-if [[ -z "$(docker images -q "${DOCKER_IMAGE}")" || "$HASH_STORED" != "$HASH_SUM" ]]; then
+if [[ -z "$(docker image inspect -q "$IMAGE_REF" 2>/dev/null || true)" ]]; then
     log "container" "image"
-    docker build --build-arg TARGETARCH="$TARGETARCH" --label "dev.local.hash=$HASH_SUM" -t "$DOCKER_IMAGE" -f "$DOCKER_FILE" "$(pwd)" || err "container: build"
+    docker build --build-arg TARGETARCH="$TARGETARCH" -t "$IMAGE_REF" -f "$DOCKER_FILE" "$(pwd)" || err "container: build"
 fi
 
 log "container" "start"
 CONTAINER_ID=$(docker run -d --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --add-host=host.docker.internal:host-gateway \
     $( [[ -d "${LOCAL}/share" ]] && echo "-v ${LOCAL}/share:/share:ro " ) \
     $( [[ "$LIB" != "config" ]] && echo "-p ${PORT:-80}:${PORT:-80} -e HOST=host.docker.internal" || echo "-p ${PORT:-8080}:8080 -p 2222:2222" ) \
-    --name "$DOCKER_CONTAINER" --platform "linux/${TARGETARCH}" -w /tmp/config "$DOCKER_IMAGE" sleep infinity) || err "container: startup"
+    --name "$DOCKER_CONTAINER" --platform "linux/${TARGETARCH}" -w /tmp/config "$IMAGE_REF" sleep infinity) || err "container: startup"
 
 
 # Main

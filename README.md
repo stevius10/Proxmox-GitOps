@@ -1,6 +1,6 @@
 [![main](https://github.com/stevius10/Proxmox-GitOps/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/stevius10/Proxmox-GitOps/actions/workflows/build.yml) [![develop](https://github.com/stevius10/Proxmox-GitOps/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/stevius10/Proxmox-GitOps/actions/workflows/build.yml)
 
-[![PVE 8.4](https://img.shields.io/badge/PVE-8.4-orange)](https://www.proxmox.com/) [![PVE 9.2](https://img.shields.io/badge/PVE-9.2-orange)](https://www.proxmox.com/) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![PVE 8.4](https://img.shields.io/badge/PVE-8.4-orange)](https://www.proxmox.com/) [![PVE 9.3](https://img.shields.io/badge/PVE-9.3-orange)](https://www.proxmox.com/) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 ## Table of Contents
 - [Overview](#overview)
@@ -60,7 +60,7 @@ Proxmox-GitOps standardizes stateless infrastructure and automates container-bas
 
 - **Decoupled Architecture:** Containers operate independently, allowing for runtime replacement and detached operation.
 
-- **Headless container configuration:** By convention, Ansible is used for provisioning (`community.proxmox` upstream); Cinc (Chef) handles modular, recursive desired state complexity.
+- **Headless Container Configuration:** By convention, Ansible is used for provisioning (`community.proxmox` upstream); Cinc (Chef) handles modular, recursive desired-state complexity.
 
 - **Integrated Baseline:** The `base` role standardizes container configuration defaults. *Proxmox-GitOps* leverages this baseline and built-in infrastructure libraries to deploy itself, establishing a reproducible operational pattern to reuse for container `libs`.
 
@@ -70,19 +70,19 @@ Proxmox-GitOps standardizes stateless infrastructure and automates container-bas
 
 - **Git as State Engine:** Uses Git as a state engine rather than for versioning in volatile, stateless contexts. Monorepository representation, however, encapsulates the entire infrastructure as a self-contained asset suited for version control.
 
-- **API Token Restriction vs. Automation:** With Proxmox 9, stricter privilege separation prevents privileged containers from mounting shares via API token; automation capabilities, however, are mainly within the root user context. As a consequence, root user-based API access takes precedence over token-based authentication.
+- **Automation vs. API Token Restriction:** Since Proxmox VE 9, stricter privilege separation prevents API tokens from creating privileged containers with mounts. Automation capabilities, however, are mainly within the root user context. As a consequence, root user-based API access is used for Proxmox VE authentication. 
 
 ## Usage
 
 ### Requirements
 
 - Docker
-- Proxmox VE 8.4-9.2
-- See [Getting Started](docs/GETTING_STARTED.md) and [Wiki](https://github.com/stevius10/Proxmox-GitOps/wiki) for recommendations
+- Proxmox VE 8.4-9.3
+- See [Getting Started](docs/reference/CONFIGURATION.md#getting-started) and [Wiki](https://github.com/stevius10/Proxmox-GitOps/wiki) for recommendations
 
 ### Deployment
 
-- Set **Proxmox VE** configuration and authorization in [`./local/config.json`](local/config.json). 
+- Set **Proxmox VE** host, configuration, credentials and default user in [`./local/config.json`](local/config.json). 
 
 - Ensure centralized **environment configuration** in [`globals.json`](globals.json).
 
@@ -92,7 +92,9 @@ Proxmox-GitOps standardizes stateless infrastructure and automates container-bas
 
   - Accept the Pull Request at `http://localhost:8080/main/config` to deploy `Proxmox-GitOps` on Proxmox VE, from which the deployment of the respective container library can then be triggered in the same way.
 
-  - If `AUTO_DEPLOY` is set to `true` in `globals.json`, it will automatically deploy `Proxmox-GitOps` and container libraries (`/libs`) to PVE. 
+  - If `auto.deploy` (`./local/config.json` or `./local/config.local.json`) is set to `true`, it will automatically deploy `Proxmox-GitOps` and container libraries (`/libs`) to Proxmox VE. 
+
+  - Set `auto.stage` to override the default stage (`main`) for automatic deployment.
 
 <p align="center"><br>
   <a href="docs/img/nutshell.png" target="_blank" rel="noopener noreferrer">
@@ -102,15 +104,15 @@ Proxmox-GitOps standardizes stateless infrastructure and automates container-bas
 
 ### Files and Configuration
 
-For configuration, cascading overrides are used to separate infrastructure defaults: 
+Configuration uses cascading overrides to separate infrastructure defaults:
 
-- Global environment variables can be set in [`globals.json`](globals.json).
+- Global environment variables are set in [`globals.json`](globals.json) (stage-specific in [`globals.stage.json`](globals.stage.json)).
 
-- `container.stage.env` is sourced for forked-repository deployments.
+- `container.stage.env` is sourced for deployments of forked (`stage`) repositories.
 
-- `.local` files can be used to [structure versioning](.gitignore) (e.g., `globals.local.json`, `container.local.env` or [`10-assistant.local.caddy`](libs/proxy/files/default/config/10-assistant.caddy)).
+- `.local` files are [excluded from versioning](.gitignore) (e.g., `globals.local.json`, `container.local.env`, or [`10-assistant.local.caddy`](libs/proxy/files/default/config/10-assistant.caddy)).
 
-See [Configuration Reference](docs/reference/CONFIGURATION.md) for details. 
+See the [Configuration Reference](docs/reference/CONFIGURATION.md) for details.
 
 ### Lifecycle
 
@@ -134,17 +136,18 @@ Reusable container definitions are stored in the [`libs`](libs) folder.
 
 #### Getting Started
 
-Copy an example container (like [`libs/broker`](libs/broker) or [`libs/proxy`](libs/proxy)) as a template, or create a new container lib from scratch and follow these steps:
+Copy an example container (e.g., [`libs/broker`](libs/broker) or [`libs/proxy`](libs/proxy)) as a template, or create a new container lib from scratch:
 
-- Add `container.env` to your container's root directory (e.g. `./libs/apache`):
+- Add `container.env` to the container's root directory (e.g., `./libs/apache`):
 ```dotenv
-IP=192.168.178.42
-ID=42
-CORES=2
-MEMORY=2048
-SWAP=512
-DISK=local-lvm:8
-BOOT=yes
+IP="192.168.178.42"
+ID="142"
+CORES="2"
+MEMORY="4096"
+SWAP="512"
+DISK="local-lvm:8"
+MOUNT=""
+BOOT="yes"
 ```
 
 - Add your cookbook to the container definition root:
@@ -154,10 +157,10 @@ BOOT=yes
 package 'apache2'
 
 file '/var/www/html/index.html' do
-  content "<h1>Hello from #{Env.get(node, 'login')}</h1>"
+  content "<h1>Hello from #{Env.get(node, 'USER_LOGIN')}</h1>"
   mode '0644'
   owner Default.user   # see base/roles/base/tasks/main.yml
-  group Default.group  # each container is configured identically 
+  group Default.group  # each container is configured identically
 end
 
 Common.application(self, 'apache2') # provided by convention
@@ -175,10 +178,10 @@ Common.application(self, 'apache2') # provided by convention
   </p> <br>
   </details><br>
 
-- Container [`libs`](libs/) can be tested locally by running `./local/run.sh [container]`:
+- Container [`libs`](libs/) can be tested locally with `./local/run.sh [container]`:
 
   <details>
-  <summary>Example: ./run.sh assistant -p 8123</summary>
+  <summary>Example: ./local/run.sh assistant -p 8123</summary>
   <br>
   <p align="center">
     <a href="docs/img/local.png">

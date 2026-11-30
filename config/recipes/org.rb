@@ -1,16 +1,15 @@
-login     = (node.run_state['login']    ||= Env.get(self, 'login'))
-password  = (node.run_state['password'] ||= Env.get(self, 'password'))
+login     = (node.run_state['user_login']    ||= Env.get(self, 'user_login'))
+password  = (node.run_state['user_password'] ||= Env.get(self, 'user_password'))
 
 [node['git']['org']['main'], node['git']['org']['stage'], node['git']['org']['tasks']].each do |org|
 
   ruby_block "config_#{org}_variables" do
     action :nothing
     block do
-      Env.dump(self, *node['git']['conf']['defaults'], owner: org) # TODO: Gitea instance-level variables awaited
-
-      Env.dump(self, *(
-        (node['git']['conf']['environment'].map { |file| Utils.mapping(file) }.reduce({}, :merge!)).compact.each { |k, v| node.default[k] = v }.keys
-      ), owner: org)
+      Env.dump(self, *node['git']['env']['defaults'], owner: org)
+      Env.dump(self, *node['git']['env']['secrets'], owner: org, secret: true)
+      Env.dump(self, *((Array(node['git']['env'][org]).map { |file| Utils.mapping(file) }.reduce({}, :merge!)).compact.each { |k, v| node.default[k] = v }.keys), owner: org)
+      Env.set_variable(self, Constants::ENV_STAGE, org, owner: org)
     end
   end
 
@@ -23,6 +22,10 @@ password  = (node.run_state['password'] ||= Env.get(self, 'password'))
   end
 
 end
+
+ruby_block "config_main_auto" do block do
+    Env.dump(self, ['auto'], owner: Default.main)
+end end
 
 ruby_block "config_#{node['git']['org']['tasks']}_dependencies" do
   block do

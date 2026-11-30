@@ -45,9 +45,12 @@ module Utils
     { 'x86_64'=>'amd64', 'aarch64'=>'arm64', 'arm64'=>'arm64', 'armv7l'=>'armv7' }.fetch(`uname -m`.strip, 'amd64')
   end
 
+  def self.read(path = (ENV['PWD'] || Dir.pwd), *parts)
+    File.read(parts.empty? ? path : File.expand_path(File.join(*parts.compact.reject(&:empty?).map(&:to_s)), path.or(Dir.pwd)))
+  end
+
   def self.mapping(file)
-    JSON.parse(File.read(File.expand_path(file, ENV['PWD'] || Dir.pwd)))
-      .each_with_object({}) { |(k, v), hash| hash[k] = v.presence unless v.nil? || (v.respond_to?(:empty?) && v.empty?) }
+    JSON.parse(read(ENV['PWD'] || Dir.pwd, file)).each_with_object({}) { |(k, v), hash| hash[k] = v.presence unless v.nil? || (v.respond_to?(:empty?) && v.empty?) }
   rescue Exception => e
     Logs.return("#{file}: #{e.message}", {}, level: :warn )
   end
@@ -108,10 +111,11 @@ module Utils
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https', verify_mode: verify ) { |http| http.request(request) }
       if response.is_a?(Net::HTTPRedirection) && (location = response['location'])
         response = request(location.start_with?('/') ? "#{uri.scheme}://#{uri.host}#{location}" : URI.join("#{uri.scheme}://#{uri.host}#{uri.path}", location).to_s,
-          user: user, pass: pass, headers: headers, method: method, body: body, expect: expect, log: log)
+          user: user, pass: pass, headers: headers, method: method, body: body, expect: expect, log: log, raise: raise, sensitive: sensitive, verify: verify)
       end
 
-      Logs.info(message = "#{method} [#{uri}] #{response&.code} #{response&.message} #{'(' + (sensitive ? body.try(:mask) : body) + ')' if body}") if log
+      message = "#{method} [#{uri}] #{response&.code} #{response&.message} #{'(' + (sensitive ? '[REDACTED]' : body) + ')' if body}"
+      Logs.info(message) if log
       Logs.debug((sensitive ? response&.body.try(:mask) : response&.body), level: :debug) if log
       if expect
         result = (expect == true ? response.is_a?(Net::HTTPSuccess) : expect.include?(response.code.to_i))
@@ -123,20 +127,14 @@ module Utils
   end
 
   def self.proxmox(ctx, path)
-    host    ||= Env.get_variable(ctx, 'proxmox_host')
-    user    ||= Env.get_variable(ctx, 'proxmox_user')
-    pass    ||= Env.get_variable(ctx, 'proxmox_password')
-    token   ||= Env.get_variable(ctx, 'proxmox_token')
-    secret  ||= Env.get_variable(ctx, 'proxmox_secret')
-    node    ||= Env.get_variable(ctx, 'proxmox_node')
+    host    = Env.get(ctx, 'proxmox_host')
+    user    = Env.get(ctx, 'credentials_user')
+    pass    = Env.get(ctx, 'credentials_password')
+    node    = Env.get(ctx, 'proxmox_node')
 
-    if pass && !pass.empty?
-      response = request(uri="https://#{host}:8006/api2/json/access/ticket", log: "Proxmox: Ticket", method: Net::HTTP::Post,
-        body: URI.encode_www_form(username: user, password: pass), headers: Constants::HEADER_FORM, sensitive: true)
-      headers = { 'Cookie' => "PVEAuthCookie=#{response.json['data']['ticket']}", 'CSRFPreventionToken' => response.json['data']['CSRFPreventionToken'] }
-    else
-      headers = { 'Authorization' => "PVEAPIToken=#{user}!#{token}=#{secret}" }
-    end
+    response = request(uri="https://#{host}:8006/api2/json/access/ticket", log: "Proxmox: Ticket", method: Net::HTTP::Post,
+      body: URI.encode_www_form(username: user, password: pass), headers: Constants::HEADER_FORM, sensitive: true)
+    headers = { 'Cookie' => "PVEAuthCookie=#{response.json['data']['ticket']}", 'CSRFPreventionToken' => response.json['data']['CSRFPreventionToken'] }
     request("https://#{host}:8006/api2/json/nodes/#{node}/#{path}", headers: headers).json['data']
   end
 
@@ -177,8 +175,8 @@ module Utils
         Utils.download(ctx, path, download_url)
 
         if extract && path.end_with?('.tar.gz', '.tgz', '.zip')
-          (system("tar -xzf #{Shellwords.escape(path)} --strip-components=#{strip_components} -C #{Shellwords.escape(app_dir)}") or
-            raise "tar extract failed for #{path}") if extract
+          system("tar -xzf #{Shellwords.escape(path)} --strip-components=#{strip_components} -C #{Shellwords.escape(app_dir)}") or
+            raise "tar extract failed for #{path}"
         else # Binary
           FileUtils.mv(path, File.join(app_dir, name || repo))
         end

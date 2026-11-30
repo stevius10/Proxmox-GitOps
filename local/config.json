@@ -1,10 +1,7 @@
 {
 
     "proxmox": {
-        "host":       "192.168.178.",
-        "user":       "root@pam",
-        "password":   "",
-
+        "host":       "",
         "node":       "pve",
         "gateway":    "192.168.178.1",
         "mask":       "24",
@@ -15,7 +12,24 @@
         "template":   "debian-13-standard_13.6-1"
     },
 
-    "login":          "proxmox",
-    "password":       "gitops"
+    "credentials": {
+        "user":       "root@pam",
+        "password":   ""
+    },
+
+    "user": {
+        "login":      "",
+        "password":   ""
+    },
+
+    "auto": {
+        "deploy":     "false",
+        "stage":      "main"
+    },
+
+    "settings": {
+        "locale":     "en_US.UTF-8",
+        "timezone":   "Etc/UTC"
+    }
 
 }

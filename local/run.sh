@@ -8,27 +8,41 @@ cfg() { local lib="${1:-}"
 
 pre() { set -eo pipefail
   command -v docker >/dev/null || err "missing docker"
-  command -v md5sum >/dev/null || function md5sum() { md5 -q "$1"; } || err "`md5` missing";
+  command -v md5sum >/dev/null || function md5sum() { md5 -q "$1"; } || err "missing md5";
   if [[ "$(basename "$(pwd)")" == "local" ]]; then cd ..; fi
 }; pre
 
 arg() { while [[ $# -gt 0 ]]; do case "$1" in
-
-  -d|--debug)       LOG_LEVEL="debug" ;; -r|--restart) RESTART="true" ;;
+  -d|--debug)       LOG_LEVEL="debug" ;;
+  -r|--restart)     RESTART="true" ;;
+  -i|--init)        [[ $# -gt 1 ]] && INIT="$2" && shift ;;
   -l|--log-level)   [[ $# -gt 1 ]] && LOG_LEVEL="$2" && shift ;;
   -p|--port)        [[ $# -gt 1 ]] && PORT="$2" && shift ;;
   -s|--suffixes)    [[ $# -gt 1 ]] && SUFFIXES="$2" && shift ;;
-  -h|--help)        echo -e "\n./$SCRIPT [OPTIONS] [<lib>] [-h|--help]"; echo -e "  -l, --log-level <level>\n  -p, --port <port>\n  -s, --suffixes <list>\n  -d, --debug\n  -r, --restart"
+  -h|--help)        echo -e "\n./$SCRIPT [OPTIONS] [<lib>] [-h|--help]"; echo -e "  -l, --log-level <level>\n  -p, --port <port>\n  -s, --suffixes <list>\n  -d, --debug\n  -r, --restart\n  -i, --init"
                     echo -e "\nUsage:\n  ./$SCRIPT --debug --restart broker\n  ./$SCRIPT -s \"customize\" -l error\n  ./$SCRIPT sync\n"; exit 0 ;;
   sync)  # req. preassigned keys (/local/share/.keys/{ID})
     source ./container.env || source ../container.env || true ;;
 
   -*) ;; *) [[ -z "$LIB" || "$LIB" == "config" ]] && LIB="$1" ;; esac; shift; done
-}
-LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; SCRIPT="$(basename "$0")"; arg "$@";
+}; LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; SCRIPT="$(basename "$0")"; arg "$@";
+
+init() { local recipe lib
+  keys() { local dir="${LOCAL}/share/.keys" id key pub pt pb dt db ids=(); command -v ssh-keygen >/dev/null || return 0;
+    generate() { rm -f -- "$key" "$key.pub" && ssh-keygen -q -t ed25519 -N "" -f "$key" </dev/null >/dev/null 2>&1 && ids+=("$id") || log "init" "cannot create key $id"; }
+    while IFS= read -r id; do
+      [[ -n "$id" ]] || continue; key="${dir}/${id}"
+      { pub=$(ssh-keygen -y -P "" -f "$key" </dev/null 2>/dev/null) && { read -r pt pb _ < "$key.pub"; } 2>/dev/null && read -r dt db _ <<< "$pub" && [[ -n "$db" && "$dt $db" == "$pt $pb" ]]; } || generate
+    done < <(find . -type f -name '*.env' -not -path './.git/*' -exec bash -c 'for f; do ( source "$f" && [[ "${ID:-}" =~ ^[0-9]+$ ]] && echo "$ID"; ); done; ' _ {} + | sort -u)
+    if (( ${#ids[@]} )); then log "init" "./local/share (${ids[*]})"; fi
+  }; mkdir -p "${LOCAL}/share"/{.certs/.lego,.local,.keys,snapshots}
+  for recipe in ./libs/*/recipes/*.rb; do
+    [[ -f "$recipe" ]] || continue; grep -Eq 'Utils\.snapshot([[:space:](]|$)' "$recipe" || continue
+    lib="${recipe#./libs/}"; mkdir -p "${LOCAL}/share/snapshots/${lib%%/*}" || true
+  done; keys
+}; [[ -d "${LOCAL}/share" || "${INIT:-true}" == "true" ]] && init
 
 NAME="$(basename "$(pwd)${LIB:+/config/libs/$LIB}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]//g')"
-LIB="${LIB:-config}"; LOCAL="./local"
 CONFIG=$(cfg "${LOCAL}" || cfg "./libs/${LIB:-config}" || true)
 LIBS="['/tmp/config','/tmp/config/libs']"
 
@@ -39,10 +53,10 @@ DOCKER_IMAGE="$(basename "$(pwd)" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9
 DOCKER_FILE="${LOCAL}/Dockerfile"; DOCKER_WAIT="${DOCKER_WAIT:-3}"
 DOCKER_CONTAINER="${LIB:-"$NAME"}"
 
-HASH_BASE=$(find "base" -type f -not -path "*/.git/*" -not -path "*/roles/container/*" -print0 | sort -z | xargs -0 md5sum | md5sum | awk '{print $1}')
-HASH_SUM=$(echo "$(md5sum "$DOCKER_FILE" | awk '{print $1}')${HASH_BASE}" | md5sum | awk '{print $1}')
-HASH_FILE="${LOCAL}/.local.hash"
-HASH_STORED=$(cat "$HASH_FILE" 2>/dev/null || true)
+HASH_BASE=$(find "base" -type f -not -path "*/.git/*" -not -path "*/roles/container/*" -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 md5sum 2>/dev/null | awk '{print $1}' | md5sum | awk '{print $1}')
+HASH_SHARE=$(find "${LOCAL}/share" -type f -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 md5sum 2>/dev/null | awk '{print $1}' | md5sum | awk '{print $1}')
+HASH_SUM=$(printf '%s%s%s' "$(md5sum "$DOCKER_FILE" | awk '{print $1}')" "$HASH_BASE" "$HASH_SHARE" | md5sum | awk '{print $1}')
+IMAGE_REF="${DOCKER_IMAGE}:${HASH_SUM}"
 
 case "$(uname -m)" in aarch64|arm64) TARGETARCH="arm64" ;; x86_64) TARGETARCH="amd64" ;; *) TARGETARCH="amd64" ;; esac;
 export DOCKER_DEFAULT_PLATFORM="${DOCKER_DEFAULT_PLATFORM:-linux/$TARGETARCH}"
@@ -55,17 +69,16 @@ if docker ps -a --format '{{.Names}}' | grep -q "^${DOCKER_CONTAINER}$"; then
     sleep "$DOCKER_WAIT"
 fi
 
-if [[ -z "$(docker images -q "${DOCKER_IMAGE}")" || "$HASH_STORED" != "$HASH_SUM" ]]; then
+if [[ -z "$(docker image inspect -q "$IMAGE_REF" 2>/dev/null || true)" ]]; then
     log "container" "image"
-    docker build --no-cache --build-arg TARGETARCH="$TARGETARCH" -t "$DOCKER_IMAGE" -f "$DOCKER_FILE" "$(pwd)" || err "container: build"
-    echo "$HASH_SUM" > "$HASH_FILE"
+    docker build --build-arg TARGETARCH="$TARGETARCH" -t "$IMAGE_REF" -f "$DOCKER_FILE" "$(pwd)" || err "container: build"
 fi
 
 log "container" "start"
 CONTAINER_ID=$(docker run -d --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --add-host=host.docker.internal:host-gateway \
     $( [[ -d "${LOCAL}/share" ]] && echo "-v ${LOCAL}/share:/share:ro " ) \
     $( [[ "$LIB" != "config" ]] && echo "-p ${PORT:-80}:${PORT:-80} -e HOST=host.docker.internal" || echo "-p ${PORT:-8080}:8080 -p 2222:2222" ) \
-    --name "$DOCKER_CONTAINER" --platform "linux/${TARGETARCH}" -w /tmp/config "$DOCKER_IMAGE" sleep infinity) || err "container: startup"
+    --name "$DOCKER_CONTAINER" --platform "linux/${TARGETARCH}" -w /tmp/config "$IMAGE_REF" sleep infinity) || err "container: startup"
 
 
 # Main

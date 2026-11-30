@@ -1,4 +1,5 @@
-login = @login; password = @password;
+login     = ( @login    ||= Env.get(self, 'user_login') )
+password  = ( @password ||= Env.get(self, 'user_password') )
 
 orgs = (node.dig('git', 'org')&.values&.compact || []).uniq
 

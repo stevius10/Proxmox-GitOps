@@ -35,7 +35,7 @@ inputs:
     type: boolean
 
   dir:
-    required: no
+    required: false
     default: "/tmp/config"
     type: string
 

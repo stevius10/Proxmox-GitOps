@@ -111,7 +111,7 @@ module Utils
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https', verify_mode: verify ) { |http| http.request(request) }
       if response.is_a?(Net::HTTPRedirection) && (location = response['location'])
         response = request(location.start_with?('/') ? "#{uri.scheme}://#{uri.host}#{location}" : URI.join("#{uri.scheme}://#{uri.host}#{uri.path}", location).to_s,
-          user: user, pass: pass, headers: headers, method: method, body: body, expect: expect, log: log)
+          user: user, pass: pass, headers: headers, method: method, body: body, expect: expect, log: log, raise: raise, sensitive: sensitive, verify: verify)
       end
 
       message = "#{method} [#{uri}] #{response&.code} #{response&.message} #{'(' + (sensitive ? '[REDACTED]' : body) + ')' if body}"
@@ -130,17 +130,11 @@ module Utils
     host    = Env.get(ctx, 'proxmox_host')
     user    = Env.get(ctx, 'credentials_user')
     pass    = Env.get(ctx, 'credentials_password')
-    token   = Env.get(ctx, 'credentials_token')
-    secret  = Env.get(ctx, 'credentials_secret')
     node    = Env.get(ctx, 'proxmox_node')
 
-    if pass && !pass.empty?
-      response = request(uri="https://#{host}:8006/api2/json/access/ticket", log: "Proxmox: Ticket", method: Net::HTTP::Post,
-        body: URI.encode_www_form(username: user, password: pass), headers: Constants::HEADER_FORM, sensitive: true)
-      headers = { 'Cookie' => "PVEAuthCookie=#{response.json['data']['ticket']}", 'CSRFPreventionToken' => response.json['data']['CSRFPreventionToken'] }
-    else
-      headers = { 'Authorization' => "PVEAPIToken=#{user}!#{token}=#{secret}" }
-    end
+    response = request(uri="https://#{host}:8006/api2/json/access/ticket", log: "Proxmox: Ticket", method: Net::HTTP::Post,
+      body: URI.encode_www_form(username: user, password: pass), headers: Constants::HEADER_FORM, sensitive: true)
+    headers = { 'Cookie' => "PVEAuthCookie=#{response.json['data']['ticket']}", 'CSRFPreventionToken' => response.json['data']['CSRFPreventionToken'] }
     request("https://#{host}:8006/api2/json/nodes/#{node}/#{path}", headers: headers).json['data']
   end
 
@@ -181,8 +175,8 @@ module Utils
         Utils.download(ctx, path, download_url)
 
         if extract && path.end_with?('.tar.gz', '.tgz', '.zip')
-          (system("tar -xzf #{Shellwords.escape(path)} --strip-components=#{strip_components} -C #{Shellwords.escape(app_dir)}") or
-            raise "tar extract failed for #{path}") if extract
+          system("tar -xzf #{Shellwords.escape(path)} --strip-components=#{strip_components} -C #{Shellwords.escape(app_dir)}") or
+            raise "tar extract failed for #{path}"
         else # Binary
           FileUtils.mv(path, File.join(app_dir, name || repo))
         end

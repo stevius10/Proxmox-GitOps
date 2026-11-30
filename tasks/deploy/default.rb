@@ -9,4 +9,4 @@ client.auto_merge(Env.bootstrap?(ctx) ? Default.main : Env.get_variable(ctx, "AU
 
 %w(update health).each do |task|
   client.run_task(task)
-end unless Env.bootstrap?(self)
+end unless Env.bootstrap?(ctx)

@@ -13,7 +13,7 @@ ruby_block "repo_#{name_repo}_files" do
         FileUtils.cp(path_src, path_dst, verbose: true)
       end
     end
-    FileUtils.chown_R(node['app']['user'] , node['app']['group'], path_destination)
+    FileUtils.chown_R(node['app']['user'], node['app']['group'], path_destination)
   end
 end
 

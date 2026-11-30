@@ -61,7 +61,7 @@
         password: "{{ lookup('env', 'USER_PASSWORD') }}"
         mount:    "{{ mount }}"
       when:
-        - lookup('env','CREDENTIALS_PASSWORD') | default('', True) | length > 0
+        - hostvars['localhost']['CREDENTIALS_PASSWORD'] | default('', True) | length > 0
         - not (share | default(false) | bool)
         - mount is defined
       tags: mounts

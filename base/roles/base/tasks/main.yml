@@ -10,18 +10,22 @@
         DIR_KEYS:  "{{ DIR_KEYS  if (DIR_KEYS  | default('') | trim | length > 0) else DIR_SHARE ~ '/.keys' }}"
 
     - name: Update system
-      apt:
+      ansible.builtin.apt:
         update_cache: true
         upgrade: full
         autoclean: true
         autoremove: true
+        timeout: 300
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      failed_when: false
       when: (update_system | default(true) | bool)
 
     - name: Install default applications
       apt:
         name: "{{ default_packages }}"
         state: present
-
+        update_cache: true
     - name: Create default groups
       group:
         name: "{{ item }}"

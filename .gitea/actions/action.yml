@@ -17,7 +17,7 @@ runs:
         ref: "${{ inputs.branch }}"
         path: repo
 
-    - name: Configure container
+    - name: Set configuration
       id: init
       shell: bash
       run: |
@@ -30,7 +30,6 @@ runs:
         done
 
         [[ "$stage" == "main" ]] && hostname="$repo" || hostname="${stage}-${repo}"
-        echo "stage=$stage" >> "$GITEA_ENV"
         echo "hostname=$hostname" >> "$GITEA_ENV"
 
         echo "ip=$IP" >> "$GITEA_ENV"
@@ -85,7 +84,7 @@ runs:
       run: |
         tar -c "${{ env.repo }}" -cz | ssh -o StrictHostKeyChecking=no -i "/share/.keys/${{ env.id }}" "config@${{ env.ip }}" 'sudo tar xz -C /tmp
           sudo -E IP="'"${IP}"'" ID="'"${ID}"'" MOUNT="'"${MOUNT}"'" STAGE="'"${STAGE}"'" HOST="'"${HOST}"'" USER_LOGIN="'"${USER_LOGIN}"'" USER_PASSWORD="'"${USER_PASSWORD}"'" DIR="$(pwd)" PWD="$(pwd)" \
-            PROXMOX_HOST="'"${PROXMOX_HOST}"'" CREDENTIALS_USER="'"${CREDENTIALS_USER}"'" CREDENTIALS_PASSWORD="'"${CREDENTIALS_PASSWORD}"'" CREDENTIALS_TOKEN="'"${CREDENTIALS_TOKEN}"'" CREDENTIALS_SECRET="'"${CREDENTIALS_SECRET}"'" \
+            PROXMOX_HOST="'"${PROXMOX_HOST}"'" CREDENTIALS_USER="'"${CREDENTIALS_USER}"'" CREDENTIALS_PASSWORD="'"${CREDENTIALS_PASSWORD}"'" \
             PROXMOX_NODE="'"${PROXMOX_NODE}"'" PROXMOX_DIR="'"${PROXMOX_DIR}"'" PROXMOX_SHARE="'"${PROXMOX_SHARE}"'" PROXMOX_STORAGE="'"${PROXMOX_STORAGE}"'" \
             PROXMOX_TEMPLATE="'"${PROXMOX_TEMPLATE}"'" PROXMOX_GATEWAY="'"${PROXMOX_GATEWAY}"'" PROXMOX_MASK="'"${PROXMOX_MASK}"'" \
             PROXMOX_INTERFACE="'"${PROXMOX_INTERFACE}"'" PROXMOX_BRIDGE="'"${PROXMOX_BRIDGE}"'" \

@@ -1,0 +1,20 @@
+- name: System and applications
+  block:
+    - name: Update system
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: full
+        autoclean: true
+        autoremove: true
+        lock_timeout: 300
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      when: (update_system | default(true) | bool)
+
+    - name: Install default applications
+      apt:
+        name: "{{ default_packages }}"
+        state: present
+        lock_timeout: 300
+        update_cache: true
+      throttle: 1

@@ -9,58 +9,17 @@
         DIR_CERTS: "{{ DIR_CERTS if (DIR_CERTS | default('') | trim | length > 0) else DIR_SHARE ~ '/.certs' }}"
         DIR_KEYS:  "{{ DIR_KEYS  if (DIR_KEYS  | default('') | trim | length > 0) else DIR_SHARE ~ '/.keys' }}"
 
-    - name: Update system
-      ansible.builtin.apt:
-        update_cache: true
-        upgrade: full
-        autoclean: true
-        autoremove: true
-        timeout: 300
-      environment:
-        DEBIAN_FRONTEND: noninteractive
-      failed_when: false
-      when: (update_system | default(true) | bool)
-
-    - name: Install default applications
-      apt:
-        name: "{{ default_packages }}"
-        state: present
-        update_cache: true
-    - name: Create default groups
-      group:
-        name: "{{ item }}"
-        state: present
-      loop: "{{ default_groups }}"
-
-    - name: Create default users
-      user:
-        name: "{{ item.name }}"
-        shell: "{{ item.shell | default('/bin/bash') }}"
-        groups: "{{ item.groups | default(omit) }}"
-        create_home: "{{ item.create_home | default(true) }}"
-        home: "{{ item.home | default(omit) }}"
-        state: present
-      loop: "{{ default_users }}"
-      register: created_users
-
-    - name: Configure Sudo
-      ansible.builtin.lineinfile:
-        path: "/etc/sudoers.d/{{ item }}"
-        regexp: "^#?{{ item }}"
-        line: "{{ item }} ALL=(ALL:ALL) NOPASSWD: ALL"
-        validate: 'visudo -cf %s'
-        owner: root
-        group: root
-        mode: '0440'
-        state: present
-        create: yes
-      loop: "{{ ssh_users }}"
+- name: User and groups
+  import_tasks: user.yml
 
 - name: Ensure files and directories
   include_tasks: state.yml
 
 - name: Container accessibility
   import_tasks: access.yml
+
+- name: System and applications
+  import_tasks: system.yml
 
 - name: Configuration management
   import_tasks: tools.yml

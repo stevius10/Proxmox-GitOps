@@ -14,9 +14,9 @@ module Clients
       repositories.is_a?(Array) ? repositories : [repositories]
     end
 
-    def auto_merge(owner=nil, repo=nil)
+    def auto_merge(owner=nil, repo=nil, except: [])
       get_repositories(owner, repo)
-        .reject { |r|  [0, "0"].include?(r['open_pr_counter']) }
+        .reject { |r| except.include?(r['name']) || [0, "0"].include?(r['open_pr_counter']) }
         .each   { |r|  get_repositories(owner, r['name'], target: "/pulls")
           .each { |rr| get_repositories(owner, r['name'], target: "/pulls/#{rr['number']}/merge", body: {"Do": "merge"}, method: Net::HTTP::Post) }
         }

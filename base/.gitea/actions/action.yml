@@ -63,6 +63,7 @@ runs:
         BOOT: ${{ inputs.boot }}
         MOUNT: ${{ inputs.mount }}
         SHARE: ${{ inputs.share }}
+        HOST: ${{ env.HOST }}
         PROXMOX_DIR: ${{ inputs.dir || env.PROXMOX_DIR || '/tmp/config' }}
       run: |
         ansible-playbook default.yml \

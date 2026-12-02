@@ -6,7 +6,7 @@ ctx = { "host" => ENV["HOST"], "stage" => ENV["STAGE"], "user_login" => ENV["USE
 client = Clients::Git.new(Env.endpoint(ctx), ENV["USER_LOGIN"], ENV["USER_PASSWORD"])
 
 client.auto_merge(Env.bootstrap?(ctx) ? Default.main : Env.get_variable(ctx, "AUTO_STAGE", owner: Default.main),
-  except: Env.local?(ctx) ? ['config'] : [])
+  except: Env.unmanaged?(ctx) ? ['config'] : [])
 
 %w(update health).each do |task|
   client.run_task(task)

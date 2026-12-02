@@ -30,11 +30,11 @@ module Env
   end
 
   def self.bootstrap?(ctx)
-    !local?(ctx) && ['127.0.0.1', 'localhost', '::1'].include?(local(ctx, "host").presence.or(get(ctx, 'host')))
+    !unmanaged?(ctx) && ['127.0.0.1', 'localhost', '::1'].include?(local(ctx, "host").presence.or(get(ctx, 'host')))
   end
 
-  def self.local?(ctx)
-    local(ctx, 'local').condition
+  def self.unmanaged?(ctx)
+    local(ctx, 'unmanaged').condition
   end
 
   def self.dump(ctx, *args, repo: nil, owner: Default.main, secret: false)

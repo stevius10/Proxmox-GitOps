@@ -26,7 +26,7 @@ default['git']['dir']['workspace']    = "#{node['git']['dir']['home']}/workspace
 default['git']['conf']['customize']   = true
 default['git']['conf']['repo']        = [ "./", "./base", "./config/libraries", "./libs" ]
 
-default['git']['env']['defaults']     = [ 'ip', 'id', 'host', 'unmanaged', 'unmanaged', 'proxmox', 'settings' ]
+default['git']['env']['defaults']     = [ 'ip', 'id', 'host', 'unmanaged', 'proxmox', 'settings' ]
 default['git']['env']['secrets']      = [ 'credentials', 'user' ]
 default['git']['env']['main']         = [ "./globals.json", "./globals.local.json" ] # order prioritize .*.local.*
 default['git']['env']['stage']        = [ "./globals.stage.json", "./globals.stage.local.json" ] # order prioritize .*.local.*

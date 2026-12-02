@@ -15,25 +15,26 @@ pre() { set -eo pipefail
 arg() { while [[ $# -gt 0 ]]; do case "$1" in
   -d|--debug)       LOG_LEVEL="debug" ;;
   -r|--restart)     RESTART="true" ;;
-  -n|--no-host)     LOCAL_MODE="true" ;;
+  -u|--unmanaged)   UNMANAGED="true" ;;
   -i|--init)        [[ $# -gt 1 ]] && INIT="$2" && shift ;;
   -l|--log-level)   [[ $# -gt 1 ]] && LOG_LEVEL="$2" && shift ;;
   -p|--port)        [[ $# -gt 1 ]] && PORT="$2" && shift ;;
   -s|--suffixes)    [[ $# -gt 1 ]] && SUFFIXES="$2" && shift ;;
-  -h|--help)        echo -e "\n./$SCRIPT [OPTIONS] [<lib>] [-h|--help]"; echo -e "  -l, --log-level <level>\n  -p, --port <port>\n  -s, --suffixes <list>\n  -d, --debug\n  -r, --restart\n  -i, --init\n  --local"
-                    echo -e "\nUsage:\n  ./$SCRIPT --debug --restart broker\n  ./$SCRIPT -s \"customize\" -l error\n  ./$SCRIPT sync\n"; exit 0 ;;
-  sync)  # req. preassigned keys (/local/share/.keys/{ID})
+-h|--help)        echo -e "\n./$SCRIPT [OPTIONS] [<lib>] [-h|--help]"
+                  echo -e "\nOptions:\n  -d, --debug\n  -r, --restart\n  -u, --unmanaged\n  -i, --init <bool>\n  -l, --log-level <level>\n  -p, --port <port>\n  -s, --suffixes <list>"
+                  echo -e "\nActions:\n  ./$SCRIPT sync"
+                  echo -e "\nUsage:\n  ./$SCRIPT --debug --restart broker\n  ./$SCRIPT -s \"customize\" -l error\n  ./$SCRIPT --debug --unmanaged\n  ./$SCRIPT sync\n"; exit 0 ;;sync)  # req. preassigned keys (/local/share/.keys/{ID})
     source ./container.env || source ../container.env || true ;;
 
   -*) err "unknown option: $1" ;; *) [[ -z "$LIB" || "$LIB" == "config" ]] && LIB="$1" ;; esac; shift; done
-}; LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; LOCAL_MODE="false"; SCRIPT="$(basename "$0")"; arg "$@";
+}; LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; UNMANAGED="false"; SCRIPT="$(basename "$0")"; arg "$@";
 
-if [[ "$LOCAL_MODE" == "true" ]]; then
+if [[ "$UNMANAGED" == "true" ]]; then
   [[ "$LIB" == "config" && -z "${IP:-}" && -z "${ID:-}" ]] || err "--local is only available for the local config instance"
   [[ -z "$PORT" || "$PORT" == "8080" ]] || err "--local requires HTTP port 8080"
   case "$(uname -s)" in
     Darwin) LOCAL_HOST="$(ipconfig getifaddr "$(route -n get default 2>/dev/null | awk '/interface:/{print $2; exit}')" 2>/dev/null || true)" ;;
-    Linux) LOCAL_HOST="$(ip route get 1.1.1.1 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i == "src") {print $(i+1); exit}}' || true)" ;;
+    Linux)  LOCAL_HOST="$(ip route get 1.1.1.1 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i == "src") {print $(i+1); exit}}' || true)" ;;
     *) err "--local cannot detect the network address on $(uname -s)" ;;
   esac
   [[ "$LOCAL_HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ && "$LOCAL_HOST" != 127.* && "$LOCAL_HOST" != 0.* ]] || err "--local could not detect a LAN-reachable IPv4 address"
@@ -64,6 +65,7 @@ LIBS="['/tmp/config','/tmp/config/libs']"
 DOCKER_IMAGE="$(basename "$(pwd)" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]//g')"
 DOCKER_FILE="${LOCAL}/Dockerfile"; DOCKER_WAIT="${DOCKER_WAIT:-3}"
 DOCKER_CONTAINER="${LIB:-"$NAME"}"
+SHARE_VOLUME="${DOCKER_IMAGE}-config-share"
 
 HASH_BASE=$(find "base" -type f -not -path "*/.git/*" -not -path "*/roles/container/*" -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 md5sum 2>/dev/null | awk '{print $1}' | md5sum | awk '{print $1}')
 HASH_SHARE=$({ find "${LOCAL}/share" -type f -print0 2>/dev/null || true; } | LC_ALL=C sort -z | xargs -0 md5sum 2>/dev/null | awk '{print $1}' | md5sum | awk '{print $1}')
@@ -88,9 +90,12 @@ fi
 
 log "container" "start"
 DOCKER_OPTIONS=()
-if [[ "$LOCAL_MODE" == "true" ]]; then
-    DOCKER_OPTIONS+=(--mount "type=volume,source=${DOCKER_IMAGE}-${DOCKER_CONTAINER}-share,target=/share,volume-nocopy"
-      -p 445:445 -e "IP=${LOCAL_HOST}" -e "LOCAL_MODE=true")
+if [[ "$UNMANAGED" == "true" ]]; then
+    DOCKER_OPTIONS+=(--mount "type=volume,source=${SHARE_VOLUME},target=/share,volume-nocopy"
+      -p 445:445 -e "IP=${LOCAL_HOST}" -e "SHARE_HOST=${LOCAL_HOST}" -e "LOCAL=true")
+    [[ -d "${LOCAL}/share" ]] && DOCKER_OPTIONS+=(--mount "type=bind,source=$(pwd)/${LOCAL#./}/share,target=/share-seed,readonly")
+elif [[ "$LIB" != "config" ]]; then
+    DOCKER_OPTIONS+=(--mount "type=volume,source=${SHARE_VOLUME},target=/share,volume-nocopy")
     [[ -d "${LOCAL}/share" ]] && DOCKER_OPTIONS+=(--mount "type=bind,source=$(pwd)/${LOCAL#./}/share,target=/share-seed,readonly")
 elif [[ -d "${LOCAL}/share" ]]; then
     DOCKER_OPTIONS+=(-v "${LOCAL}/share:/share:ro")
@@ -100,10 +105,10 @@ CONTAINER_ID=$(docker run -d --privileged --cgroupns=host -v /sys/fs/cgroup:/sys
     $( [[ "$LIB" != "config" ]] && echo "-p ${PORT:-80}:${PORT:-80} -e HOST=host.docker.internal" || echo "-p ${PORT:-8080}:8080 -p 2222:2222" ) \
     --name "$DOCKER_CONTAINER" --platform "linux/${TARGETARCH}" -w /tmp/config "$IMAGE_REF" sleep infinity) || err "container: startup"
 
-if [[ "$LOCAL_MODE" == "true" ]]; then
+if [[ "$UNMANAGED" == "true" || "$LIB" != "config" ]]; then
   docker exec "$CONTAINER_ID" bash -c 'mkdir -p /share/.keys /share/.certs
     if [ -d /share-seed ]; then cp -an /share-seed/. /share/; fi
-    if [ ! -f /share/.keys/100 ]; then ssh-keygen -q -t ed25519 -N "" -f /share/.keys/100; fi
+    if [ ! -f "/share/.keys/${ID:-100}" ]; then ssh-keygen -q -t ed25519 -N "" -f "/share/.keys/${ID:-100}"; fi
     chown -R app:config /share/.keys
     find /share/.keys -type f ! -name "*.pub" -exec chmod 600 {} +
     find /share/.keys -type f -name "*.pub" -exec chmod 644 {} +' || err "share: initialization"
@@ -131,10 +136,10 @@ else
 
   # Configure Local
   configuration() { local recipe="${1:-default}"; log "${DOCKER_CONTAINER} [${CONTAINER_ID:0:6}]" "$LIB::$recipe"
-    docker exec "$CONTAINER_ID" bash -c 'sudo $(sudo -u config env) PWD=/tmp/config --preserve-env=ID,HOST,IP,LOCAL_MODE \
+    docker exec "$CONTAINER_ID" bash -c 'sudo $(sudo -u config env) PWD=/tmp/config --preserve-env=ID,HOST,IP,LOCAL \
       cinc-client -l '"$LOG_LEVEL"' --local-mode --config-option node_path=/tmp/nodes --config-option cookbook_path='"$LIBS"' '"$CONFIG"' -o '"$LIB::$recipe"''  || err "configuration: execution"
   }; configuration
-  if [[ "$LOCAL_MODE" == "true" ]]; then LIB="share"; configuration; LIB="config"; configuration deploy; fi
+  if [[ "$UNMANAGED" == "true" ]]; then LIB="share"; configuration; LIB="config"; configuration deploy; fi
 
   # Local Development and Reconfiguration
   if [[ -z "${SUFFIXES+x}" ]]; then if [[ "${LIB}" != "config" ]]; then SUFFIXES=("default"); else SUFFIXES=("repo"); fi; fi

@@ -13,19 +13,18 @@ pre() { set -eo pipefail
 }; pre
 
 arg() { while [[ $# -gt 0 ]]; do case "$1" in
-  -d|--debug)       LOG_LEVEL="debug" ;;
-  -r|--restart)     RESTART="true" ;;
-  -u|--unmanaged)   UNMANAGED="true" ;;
-  -i|--init)        [[ $# -gt 1 ]] && INIT="$2" && shift ;;
-  -l|--log-level)   [[ $# -gt 1 ]] && LOG_LEVEL="$2" && shift ;;
-  -p|--port)        [[ $# -gt 1 ]] && PORT="$2" && shift ;;
-  -s|--suffixes)    [[ $# -gt 1 ]] && SUFFIXES="$2" && shift ;;
--h|--help)        echo -e "\n./$SCRIPT [OPTIONS] [<lib>] [-h|--help]"
-                  echo -e "\nOptions:\n  -d, --debug\n  -r, --restart\n  -u, --unmanaged\n  -i, --init <bool>\n  -l, --log-level <level>\n  -p, --port <port>\n  -s, --suffixes <list>"
-                  echo -e "\nActions:\n  ./$SCRIPT sync"
-                  echo -e "\nUsage:\n  ./$SCRIPT --debug --restart broker\n  ./$SCRIPT -s \"customize\" -l error\n  ./$SCRIPT --debug --unmanaged\n  ./$SCRIPT sync\n"; exit 0 ;;sync)  # req. preassigned keys (/local/share/.keys/{ID})
+  -d|--debug)        LOG_LEVEL="debug" ;;
+  -r|--restart)      RESTART="true" ;;
+  -u|--unmanaged)    UNMANAGED="true" ;;
+  -i|--init)         [[ $# -gt 1 ]] && INIT="$2" && shift ;;
+  -l|--log-level)    [[ $# -gt 1 ]] && LOG_LEVEL="$2" && shift ;;
+  -p|--port)         [[ $# -gt 1 ]] && PORT="$2" && shift ;;
+  -s|--suffixes)     [[ $# -gt 1 ]] && SUFFIXES="$2" && shift ;;
+  -h|--help) echo -e "\n  ./$SCRIPT [OPTIONS] [<lib>] [-h|--help]\n" \
+                     "\nOptions:\n  -d, --debug\n  -r, --restart\n  -u, --unmanaged\n  -i, --init <bool>\n  -l, --log-level <level>\n  -p, --port <port>\n  -s, --suffixes <list>\n" \
+                     "\nActions:\n  ./$SCRIPT sync\n" "\nUsage:\n  ./$SCRIPT --unmanaged\n  ./$SCRIPT -s \"customize\" -l error\n  ./$SCRIPT --debug --restart broker\n" ; exit 0 ;;
+  sync)  # req. preassigned keys (/local/share/.keys/{ID})
     source ./container.env || source ../container.env || true ;;
-
   -*) err "unknown option: $1" ;; *) [[ -z "$LIB" || "$LIB" == "config" ]] && LIB="$1" ;; esac; shift; done
 }; LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; UNMANAGED="false"; SCRIPT="$(basename "$0")"; arg "$@";
 

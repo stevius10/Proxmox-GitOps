@@ -76,10 +76,13 @@ unless defined?(Chef::Log)
         def warn(m)  $stderr.puts m end
         def error(m) $stderr.puts m end
         def debug(m) $stdout.puts m end
-        def method_missing(k, *a) respond_to?(k) ? send(k, *a) : $stdout.puts(a.first) end
-        def respond_to_missing?(*); true end
+        def method_missing(k, *a)
+          $stdout.puts(a.first)
+        end
+        def respond_to_missing?(k, include_private = false)
+          %i[info warn error debug].include?(k.to_sym) || super
+        end
       end
     end
   end
 end
-

@@ -32,6 +32,19 @@
         group: root
         mode: "0644"
 
+    - name: Configure Sudo
+      ansible.builtin.lineinfile:
+        path: "/etc/sudoers.d/{{ item }}"
+        regexp: "^#?{{ item }}"
+        line: "{{ item }} ALL=(ALL:ALL) NOPASSWD: ALL"
+        validate: 'visudo -cf %s'
+        owner: root
+        group: root
+        mode: '0440'
+        state: present
+        create: yes
+      loop: "{{ ssh_users }}"
+
 - name: User
   block:
     - name: Set root bashrc

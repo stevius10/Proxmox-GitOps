@@ -1,0 +1,18 @@
+- name: User and groups
+  block:
+  - name: Create default groups
+    group:
+      name: "{{ item }}"
+      state: present
+    loop: "{{ default_groups }}"
+
+  - name: Create default users
+    user:
+      name: "{{ item.name }}"
+      shell: "{{ item.shell | default('/bin/bash') }}"
+      groups: "{{ item.groups | default(omit) }}"
+      create_home: "{{ item.create_home | default(true) }}"
+      home: "{{ item.home | default(omit) }}"
+      state: present
+    loop: "{{ default_users }}"
+    register: created_users

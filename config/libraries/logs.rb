@@ -2,10 +2,18 @@ module Logs
 
   FORMAT="\e[1m[%s] %s (%s:%d)\e[0m"; NO_FORMAT="%s (%s:%d)"
 
-  def self.log(msg=nil, verbose: true, level: :info)
-    (c = (s = caller_locations(2, 60)).find { |l| [__FILE__, %r{libraries}].none? { |ig| ig.is_a?(Regexp) ? l.path =~ ig : l.path == ig } } || s.first); f = File.basename(c.path); l = c.lineno
-    m = ((label = (c.respond_to?(:label) ? c.label : c.to_s).sub(/block.*in /, '')).eql?('from_file') ? nil : label)
-    verbose ? Chef::Log.send(level, m ? FORMAT % [m, msg, f, l] : NO_FORMAT % [msg, f, l]) : (m ? "[#{m}]#{f}:#{l}" : "#{f}:#{l}")
+  def self.log(msg = nil, verbose: true, level: :info)
+    frames = caller_locations(2, 60); loc = frames.find { |f| f.path != __FILE__ } || frames.first
+    file = File.basename(loc.path); line = loc.lineno; now = Time.now.utc
+    ctx = (loc.respond_to?(:label) ? loc.label : loc.to_s).sub(/block.*in /, '').then { |v| %w[from_file Object#include].include?(v) ? nil : v }
+    return (ctx ? "[#{ctx}]#{file}:#{line}" : "#{file}:#{line}") unless verbose
+
+    body = ctx ? format(FORMAT, ctx, msg, file, line) : format(NO_FORMAT, msg, file, line)
+    out = "[#{now.strftime('%d-%m-%y')}][#{now.strftime('%H:%M:%S')}] #{level.to_s.upcase}: #{body}\n"
+
+    if Chef::Log.respond_to?(:loggers) && !Chef::Log.loggers.empty?
+      Chef::Log.loggers.each { |l| l.instance_variable_get(:@logdev)&.dev&.write(out) || $stdout.write(out) }
+    else; $stdout.write(out); end
   end
 
   def self.info(msg); log(msg) end; def self.warn(msg); log(msg, level: :warn) end

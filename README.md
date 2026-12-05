@@ -82,20 +82,22 @@ Proxmox-GitOps standardizes stateless infrastructure and automates container-bas
 
 ### Deployment
 
-- Set **Proxmox VE** host, configuration, credentials and default user in [`./local/config.json`](local/config.json). 
+- [Set](local/config.json) **Proxmox VE** configuration, credentials and default user. 
 
-- Ensure centralized **environment configuration** in [`globals.json`](globals.json).
+- [Ensure](globals.json) centralized **environment variables**.
 
-- Adjust **container resource allocation** in [`container.env`](container.env).
+- [Adjust](container.env) **container resource allocation**. 
 
-- Run `./local/run.sh` to spin up the local Docker environment.
+- Run [`./local/run.sh`](local/run.sh) to spin up the local Docker environment.
 
-  - Accept the Pull Request at `http://localhost:8080/main/config` to deploy `Proxmox-GitOps` on Proxmox VE, from which the deployment of the respective container library can then be triggered in the same way.
+  - If [`auto.deploy`](local/config.json) is `true`, **Proxmox-GitOps** will be deployed as `config` container, and from there subsequently deploys the [container libraries](`libs`).
 
-  - If `auto.deploy` (`./local/config.json` or `./local/config.local.json`) is set to `true`, it will automatically deploy `Proxmox-GitOps` and container libraries (`/libs`) to Proxmox VE. 
+    - Adjust [`auto.stage`](local/config.json) to override the automatic deployment stage.
 
-  - Set `auto.stage` to override the default stage (`main`) for automatic deployment.
+  - If [`auto.deploy`](local/config.json) is `false`, the container deployment must be triggered manually:
 
+    - Accept the Pull Request at `http://localhost:8080/main/config` to run the deployment pipeline. 
+       
 <p align="center"><br>
   <a href="docs/img/nutshell.png" target="_blank" rel="noopener noreferrer">
     <img src="docs/img/nutshell.png" alt="In a nutshell" width="600px" />

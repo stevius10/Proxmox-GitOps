@@ -96,7 +96,7 @@ Proxmox-GitOps standardizes stateless infrastructure and automates container-bas
 
   - If [`auto.deploy`](local/config.json) is `false`, the container deployment must be triggered manually:
 
-    - Accept the [Pull Request](`http://localhost:8080/main/config`).
+    - Accept the Pull Request at `http://localhost:8080/main/config` to run the deployment pipeline. 
        
 <p align="center"><br>
   <a href="docs/img/nutshell.png" target="_blank" rel="noopener noreferrer">

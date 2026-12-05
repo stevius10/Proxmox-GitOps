@@ -116,7 +116,6 @@ module Utils
 
       message = "#{method} [#{uri}] #{response&.code} #{response&.message} #{'(' + (sensitive ? '[REDACTED]' : body) + ')' if body}"
       Logs.info(message) if log
-      Logs.debug((sensitive ? response&.body.try(:mask) : response&.body), level: :debug) if log
       if expect
         result = (expect == true ? response.is_a?(Net::HTTPSuccess) : expect.include?(response.code.to_i))
         (raise and not result) ? raise(message) : result

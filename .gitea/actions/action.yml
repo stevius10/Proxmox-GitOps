@@ -43,6 +43,8 @@ runs:
 
     - name: Base configuration
       uses: main/base/.gitea/actions@main
+      env:
+        HOST: ${{ env.HOST }}
       with:
         ip: ${{ env.ip }}
         id: ${{ env.id }}
@@ -79,6 +81,7 @@ runs:
         IP: ${{ env.ip }}
         ID: ${{ env.id }}
         MOUNT: ${{ env.mount }}
+        HOST: ${{ env.HOST }}
         STAGE: ${{ env.stage }}
         REPO: ${{ env.repo }}
       run: |

@@ -4,3 +4,7 @@
 [submodule "libs/dns"]
 	path = libs/dns
 	url = git@github.com:admgecko/dns.git
+[submodule "tools"]
+	path = tools
+	url = git@github.com:admgecko/Gitops-tools.git
+	branch = main

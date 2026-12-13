@@ -79,7 +79,7 @@ module Utils
         FileUtils.rm_rf(data_dir)
         FileUtils.mkdir_p(data_dir)
         Logs.try!("snapshot restore", raise: true) do
-          system("tar -xzf #{Shellwords.escape(latest)} -C #{Shellwords.escape(data_dir)}") or raise("tar extract failed")
+          system("tar -xzf #{Shellwords.escape(latest)} -C #{Shellwords.escape(data_dir)}") or raise("tar install_packageact failed")
         end
         FileUtils.chown_R(user, group, data_dir)
         FileUtils.chmod_R(mode, data_dir)
@@ -138,60 +138,44 @@ module Utils
   end
 
   def self.install(ctx, owner:, repo:, app_dir:, name: nil, version: 'latest', user: Default.user, group: Default.group, extract: true, strip_components: 1)
-    version_file = File.join(app_dir, '.version')
-    version_installed = ::File.exist?(version_file) ? ::File.read(version_file).strip : nil
-    release = nil
+    Common.directories(ctx, app_dir, owner: user, group: group, mode: 0o755)
 
-    FileUtils.mkdir_p(app_dir)
-
-    arch =  { 'amd64' => 'amd64|x86_64', 'x86_64' => 'amd64|x86_64', 'arm64' => 'arm64|aarch64', 'aarch64' => 'arm64|aarch64' }.fetch(Utils.arch, Utils.arch)
+    arch =  { 'amd64' => 'amd64|x86_64', 'arm64' => 'arm64|aarch64' }.fetch(Utils.arch, Utils.arch)
     assets = ->(a) { a[:name].match?(/linux[-_](?:#{arch})/i) && !a[:name].end_with?('.asc', '.sha256', '.pem', '.deb') }
 
     if version == 'latest'
-      release = Logs.blank!("check latest", latest(owner, repo))
+      release = latest(owner, repo)
       release = release.first if release.is_a?(Array)
-      return false unless release
       version = release[:tag_name].to_s.gsub(/^v/, '')
     end
 
-    if ( installation = ( if version_installed.nil?
-        Logs.true("initial installation '#{version}'")
-      elsif Gem::Version.new(version) > Gem::Version.new(version_installed)
-        Logs.true("update from '#{version_installed}' to '#{version}'")
-      else
-        Logs.false("no update required '#{version_installed}' to '#{version}'")
-    end ) )
+    if ( if ( version_installed = ::File.exist?(version_file = File.join(app_dir, '.version')) ? ::File.read(version_file).strip : nil).nil?
+           Logs.true("initial installation '#{version}'")
+         elsif Gem::Version.new(version) > Gem::Version.new(version_installed)
+           Logs.true("update from '#{version_installed}' to '#{version}'")
+         else Logs.false("no update required '#{version_installed}' to '#{version}'") end )
 
-      release = request(Constants::URI_GITHUB_TAG.call(owner, repo, version),
-        headers: { 'Accept' => 'application/vnd.github+json' }, expect: true).json unless release
+      release = request(Constants::URI_GITHUB_TAG.call(owner, repo, version), headers: { 'Accept' => 'application/vnd.github+json' }, expect: true).json unless release
       download_url, filename = (
         if (asset = release[:assets].find(&assets))
           [asset[:browser_download_url], File.basename(URI.parse(asset[:browser_download_url]).path)]
         else Logs.return("no asset for '#{arch}'", [release[:tarball_url], "#{repo}-#{version}.tar.gz"], level: :warn) end )
 
-      Dir.mktmpdir do |tmpdir|
-        path = File.join(tmpdir, filename)
-        Utils.download(ctx, path, download_url)
-
+      install_package = -> do Dir.mktmpdir do |tmpdir|
+        Utils.download(ctx, (path = File.join(tmpdir, filename)), download_url)
         if extract && path.end_with?('.tar.gz', '.tgz', '.zip')
           system("tar -xzf #{Shellwords.escape(path)} --strip-components=#{strip_components} -C #{Shellwords.escape(app_dir)}") or
-            raise "tar extract failed for #{path}"
-        else # Binary
-          FileUtils.mv(path, File.join(app_dir, name || repo))
-        end
-      end
+            Logs.error("extract failed for #{path}", raise: true); next false unless Dir.glob('**/*', File::FNM_DOTMATCH, base: app_dir).any? { |file| ::File.file?(File.join(app_dir, file)) }; true
+        else FileUtils.mv(path, (target = File.join(app_dir, name || repo))); ::File.file?(target)
+        end end end
+      install_package.call || install_package.call || Logs.error("no files for #{repo} #{version}", raise: true)
     end
 
-    FileUtils.chown_R(user, group, app_dir)
-    FileUtils.chmod_R(0755, app_dir)
-
     Ctx.dsl(ctx).file version_file do
-      content version.to_s
-      owner Default.user; group Default.group; mode '0755'
+      content version.to_s; owner Default.user; group Default.group; mode '0755'
       action :create
     end
     return version
-
   end
 
   def self.download(ctx, path, url, owner: Default.user, group: Default.group, mode: '0755', action: :create)

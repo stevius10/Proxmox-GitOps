@@ -138,7 +138,7 @@ module Utils
   end
 
   def self.install(ctx, owner:, repo:, app_dir:, name: nil, version: 'latest', user: Default.user, group: Default.group, extract: true, strip_components: 1)
-    Common.directories(ctx, app_dir, owner: user, group: group, mode: 0o755)
+    Common.directories(ctx, FileUtils.mkdir_p(app_dir), owner: user, group: group, mode: 0o755)
 
     arch =  { 'amd64' => 'amd64|x86_64', 'arm64' => 'arm64|aarch64' }.fetch(Utils.arch, Utils.arch)
     assets = ->(a) { a[:name].match?(/linux[-_](?:#{arch})/i) && !a[:name].end_with?('.asc', '.sha256', '.pem', '.deb') }

@@ -17,6 +17,8 @@ group 'dialout' do
   append true
 end
 
+Common.directories(self, [node['bridge']['data'], node['bridge']['logs']])
+
 if Utils.install(self, owner: "Koenkk", repo: "zigbee2mqtt", app_dir: node['bridge']['dir'])
 
   if ::File.exist?("/etc/systemd/system/zigbee2mqtt.service")

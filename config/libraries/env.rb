@@ -20,7 +20,7 @@ module Env
   def self.set_variable(ctx, key, val, repo: nil, owner: Default.main, secret: false, upcase: true)
       key = (upcase ? key.to_s.upcase : key.to_s).tr('-', '_').gsub(/[^\w]/, '')
       data = (val.respond_to?(:json) ? val.json : val).to_s
-      req = ->(o) { request(Ctx.node(ctx), key, body: (secret ? { data: data } : { name: key, value: data }).json, repo: repo, owner: o, secret: secret, expect: true) }
+      req = ->(o) { request(Ctx.node(ctx), key, body: (secret ? { data: data } : { name: key, value: data }), repo: repo, owner: o, secret: secret, expect: true) }
       owner.is_a?(Array) ? owner.map(&req) : req.call(owner)
   end; class << self; alias_method :set, :set_variable; end
 

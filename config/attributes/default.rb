@@ -15,7 +15,7 @@ default['app']['group']               = Default.group
 default['app']['config']              = Default.config
 
 default['git']['app']['mirror']       = 'https://dl.gitea.com/gitea/'
-default['git']['app']['version']      = '28.4.0' # latest: Utils.request(node['git']['app']['mirror']).body.scan(/[0-9]+\.[0-9]+\.[0-9]+/).uniq.max_by { |v| Gem::Version.new(v) }
+default['git']['app']['version']      = '28.5.0' # latest: Utils.request(node['git']['app']['mirror']).body.scan(/[0-9]+\.[0-9]+\.[0-9]+/).uniq.max_by { |v| Gem::Version.new(v) }
 
 default['git']['dir']['app']          = '/app/git'
 default['git']['dir']['home']         = Dir.home(node['app']['user']) || ENV['HOME'] || '/app'
@@ -50,7 +50,7 @@ default['git']['var']['deploy']       = 'AUTO_DEPLOY'
 default['git']['var']['stage']        = 'AUTO_STAGE'
 
 default['runner']['app']['mirror']    = 'https://dl.gitea.com/gitea-runner/'
-default['runner']['app']['version']   = '6.2.0'  # latest: Utils.request(node['runner']['app']['mirror']).body.scan(/[0-9]+\.[0-9]+\.[0-9]+/).uniq.max_by { |v| Gem::Version.new(v) }
+default['runner']['app']['version']   = '6.2.1'  # latest: Utils.request(node['runner']['app']['mirror']).body.scan(/[0-9]+\.[0-9]+\.[0-9]+/).uniq.max_by { |v| Gem::Version.new(v) }
 
 default['runner']['dir']['app']       = '/app/runner'
 default['runner']['conf']['label']    = 'shell'

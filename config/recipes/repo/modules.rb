@@ -25,7 +25,7 @@ submodules.each do |submodule|
   execute "repo_#{name_repo}_modules_#{module_name}" do
     only_if { Logs.true("#{repository} (monorepository): referencing #{path_module} (#{module_name})") }
     command <<-EOH
-      if ! git config --file .gitmodules --get-regexp path | grep -q "^submodule\\.#{module_name}\\.path"; then
+      if ! git config --file .gitmodules --get-regexp path | grep -q " #{path_module}$"; then
         echo "submodule add: #{module_url} -> #{path_module}"
         git submodule add #{module_url} #{path_module}
       fi

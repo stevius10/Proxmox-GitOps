@@ -45,4 +45,4 @@ jobs:
         working-directory: task
         env:
           RUBYLIB: ${{ github.workspace }}/task/libraries
-        run: ruby default.rb
+        run: ruby <%= @script || 'default.rb' %>

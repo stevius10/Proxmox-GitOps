@@ -12,6 +12,11 @@ pre() { set -eo pipefail
   if [[ "$(basename "$(pwd)")" == "local" ]]; then cd ..; fi
 }; pre
 
+use() { printf '%b' "\n  ./$SCRIPT [OPTIONS] [<lib>] [-h|--help]\n\n" \
+  "Options:\n  -d, --debug\n  -r, --restart\n  -u, --unmanaged\n  -i, --init <bool>\n  -l, --log-level <level>\n  -p, --port <port>\n  -s, --suffixes <list>\n\n" \
+  "Actions:\n  ./$SCRIPT sync\n\nUsage:\n  ./$SCRIPT --unmanaged\n  ./$SCRIPT -s \"customize\" -l error\n  ./$SCRIPT --debug --restart broker\n\n"
+}
+
 arg() { while [[ $# -gt 0 ]]; do case "$1" in
   -d|--debug)        LOG_LEVEL="debug" ;;
   -r|--restart)      RESTART="true" ;;
@@ -20,23 +25,17 @@ arg() { while [[ $# -gt 0 ]]; do case "$1" in
   -l|--log-level)    [[ $# -gt 1 ]] && LOG_LEVEL="$2" && shift ;;
   -p|--port)         [[ $# -gt 1 ]] && PORT="$2" && shift ;;
   -s|--suffixes)     [[ $# -gt 1 ]] && SUFFIXES="$2" && shift ;;
-  -h|--help) echo -e "\n  ./$SCRIPT [OPTIONS] [<lib>] [-h|--help]\n" \
-                     "\nOptions:\n  -d, --debug\n  -r, --restart\n  -u, --unmanaged\n  -i, --init <bool>\n  -l, --log-level <level>\n  -p, --port <port>\n  -s, --suffixes <list>\n" \
-                     "\nActions:\n  ./$SCRIPT sync\n" "\nUsage:\n  ./$SCRIPT --unmanaged\n  ./$SCRIPT -s \"customize\" -l error\n  ./$SCRIPT --debug --restart broker\n" ; exit 0 ;;
-  sync)  # req. preassigned keys (/local/share/.keys/{ID})
-    source ./container.env || source ../container.env || true ;;
-  -*) err "unknown option: $1" ;; *) [[ -z "$LIB" || "$LIB" == "config" ]] && LIB="$1" ;; esac; shift; done
+  -h|--help)         use; exit 0 ;;
+  sync)              source ./container.env || source ../container.env || true ;;
+  -*)                err "unknown option: $1" ;; *) [[ -z "$LIB" || "$LIB" == "config" ]] && LIB="$1" ;; esac; shift; done
 }; LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; UNMANAGED="false"; SCRIPT="$(basename "$0")"; arg "$@";
 
 if [[ "$UNMANAGED" == "true" ]]; then
-  [[ "$LIB" == "config" && -z "${IP:-}" && -z "${ID:-}" ]] || err "--local is only available for the local config instance"
-  [[ -z "$PORT" || "$PORT" == "8080" ]] || err "--local requires HTTP port 8080"
   case "$(uname -s)" in
     Darwin) LOCAL_HOST="$(ipconfig getifaddr "$(route -n get default 2>/dev/null | awk '/interface:/{print $2; exit}')" 2>/dev/null || true)" ;;
     Linux)  LOCAL_HOST="$(ip route get 1.1.1.1 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i == "src") {print $(i+1); exit}}' || true)" ;;
-    *) err "--local cannot detect the network address on $(uname -s)" ;;
-  esac
-  [[ "$LOCAL_HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ && "$LOCAL_HOST" != 127.* && "$LOCAL_HOST" != 0.* ]] || err "--local could not detect a LAN-reachable IPv4 address"
+    *) err "no network address on $(uname -s)" ;;
+  esac; [[ "$LOCAL_HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ && "$LOCAL_HOST" != 127.* && "$LOCAL_HOST" != 0.* ]] || err "--local could not detect a LAN-reachable IPv4 address"
 fi
 
 init() { local recipe lib

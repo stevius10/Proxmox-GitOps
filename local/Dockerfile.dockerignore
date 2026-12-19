@@ -1,0 +1,8 @@
+**
+!base/
+!base/roles/
+!base/roles/**
+!local/
+!local/Dockerfile
+**/.DS_Store
+**/.git

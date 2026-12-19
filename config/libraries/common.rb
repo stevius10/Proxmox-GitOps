@@ -93,15 +93,18 @@ module Common
       action :nothing
     end
 
-    if actions.include?(:force_restart)
+    service_actions = Array(actions) - [:force_restart]
+    unless service_actions.empty? && !subscribe
+      Ctx.dsl(ctx).service name do
+        action service_actions.empty? ? :nothing : service_actions
+        Array(subscribe).flatten.each { |ref| subscribes :restart, ref, :delayed } if subscribe
+      end
+    end
+
+    if Array(actions).include?(:force_restart)
       Ctx.dsl(ctx).execute "application_restart_#{name}" do
         command "systemctl stop #{name} || true && sleep 1 && systemctl start #{name}"
         action :run
-      end
-    else
-      Ctx.dsl(ctx).service name do
-        action actions
-        Array(subscribe).flatten.each { |ref| subscribes :restart, ref, :delayed } if subscribe
       end
     end
 

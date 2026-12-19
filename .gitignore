@@ -1,7 +1,7 @@
 **/*.local.*
 
 local/*
-!local/Dockerfile
+!local/Dockerfile*
 !local/run.sh
 
 .idea

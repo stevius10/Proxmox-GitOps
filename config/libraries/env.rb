@@ -14,23 +14,23 @@ module Env
   end
 
   def self.get_variable(ctx, key, repo: nil, owner: Default.main)
-    request(Ctx.node(ctx), key, repo: repo, owner: owner).json['data']
+    request(Ctx.node(ctx), key, repo: repo, owner: owner).try(:json).then { |d| d.is_a?(Hash) ? d['data'] : nil }
   end
 
   def self.set_variable(ctx, key, val, repo: nil, owner: Default.main, secret: false, upcase: true)
       key = (upcase ? key.to_s.upcase : key.to_s).tr('-', '_').gsub(/[^\w]/, '')
       data = (val.respond_to?(:json) ? val.json : val).to_s
-      req = ->(o) { request(Ctx.node(ctx), key, body: (secret ? { data: data } : { name: key, value: data }).json, repo: repo, owner: o, secret: secret, expect: true) }
+      req = ->(o) { request(Ctx.node(ctx), key, body: (secret ? { data: data } : { name: key, value: data }), repo: repo, owner: o, secret: secret, expect: true) }
       owner.is_a?(Array) ? owner.map(&req) : req.call(owner)
   end; class << self; alias_method :set, :set_variable; end
 
   def self.endpoint(ctx)
-    node = Ctx.node(ctx); host = local(node, "host").presence.or(get(node, 'host'))
-    "http://#{host}:#{node.dig('git', 'port', 'http') || 8080}/api/#{node.dig('git', 'api', 'version') || 'v1'}"
+    node = Ctx.node(ctx); host = local(node, "host").presence || Constants::LOCALHOST
+    "http://#{host}:#{node.try(:dig, 'git', 'port', 'http') || 8080}/api/#{node.try(:dig, 'git', 'api', 'version') || 'v1'}"
   end
 
   def self.bootstrap?(ctx)
-    !unmanaged?(ctx) && ['127.0.0.1', 'localhost', '::1'].include?(local(ctx, "host").presence.or(get(ctx, 'host')))
+    !unmanaged?(ctx) && ['127.0.0.1', 'localhost', '::1'].include?(local(ctx, "host").presence || get(ctx, 'host'))
   end
 
   def self.unmanaged?(ctx)

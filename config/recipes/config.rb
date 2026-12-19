@@ -22,9 +22,9 @@ ruby_block 'config_set_key' do
     key = ::File.read("#{node['key']}.pub").strip
     uri = "#{node['git']['api']['endpoint']}/user/keys"
 
-    Utils.request(uri, user: login, pass: password).json.each do |k|
+    Array(Utils.request(uri, user: login, pass: password).json).each do |k|
       Utils.request("#{uri}/#{k['id']}", user: login, pass: password,
-        method: Net::HTTP::Delete) if k['key'] && k['key'].strip == key
+        method: Net::HTTP::Delete) if k.is_a?(Hash) && k['key']&.strip == key
     end
 
     Utils.request(uri, body: { title: login, key: key },
@@ -38,7 +38,7 @@ ruby_block 'config_set_key' do
 
     begin
       response = Utils.request("#{node['git']['api']['endpoint']}/user/keys", user: login, pass: password)
-      response.json.any? { |k| k['key'] && k['key'].strip == ::File.read("#{node['key']}.pub").strip }
+      Array(response.json).any? { |k| k.is_a?(Hash) && k['key']&.strip == ::File.read("#{node['key']}.pub").strip }
     end
   end
 end

@@ -8,12 +8,16 @@ Common.directories(self, [ node['share']['workspace'], *orgs.map { |org| File.jo
 
 orgs.each do |org|
   ruby_block "share_workspace_#{org}_clone" do block do
-    Clients::Git.new(Env.endpoint(self), login, password).get_repositories(org).each do |repo|
-      remote = repo['clone_url'].sub(%r{(https?://)}, "\\1#{login}:#{password}@")
-      target = File.join(node['share']['workspace'], org, repo['name'])
+    Clients::Git.new(Env.endpoint(self), login, password).get_repositories(org)
+      .select { |repo| repo.is_a?(Hash) && repo['clone_url'] && repo['name'] }
+      .each do |repo|
+        remote = repo['clone_url'].sub(%r{(https?://)}, "\\1#{login}:#{password}@")
+        target = File.join(node['share']['workspace'], org, repo['name'])
+        cmd    = ::Dir.exist?(File.join(target, '.git')) ? "git -C #{target} pull --ff-only" : "git clone #{remote} #{target}"
 
-      Logs.try!(cmd = "git clone #{remote} #{target}") { Mixlib::ShellOut.new(cmd, user: node['app']['user']).run_command }
-    end end
+        Logs.try!("sync #{repo['name']}") { Mixlib::ShellOut.new(cmd, user: login).run_command }
+      end
+  end
   ignore_failure true
   end
 end

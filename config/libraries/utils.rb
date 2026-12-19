@@ -56,6 +56,7 @@ module Utils
   end
 
   def self.snapshot(ctx, data_dir, name: ctx.cookbook_name, restore: false, user: Default.user, group: Default.group, snapshot_dir: Default.snapshot_dir, mode: 0o755)
+    return true unless data_dir.present?
 
     snapshot_dir = "#{snapshot_dir}/#{name}"
     snapshot = File.join(snapshot_dir, "#{name}-#{Time.now.strftime('%y%m%d-%H%M')}.tar.gz")
@@ -76,17 +77,20 @@ module Utils
     if restore
       latest = Dir[File.join(snapshot_dir, "#{name}-*.tar.gz")].sort.reverse.first
       if latest && ::File.exist?(latest)
+        Logs.try!("snapshot verify", raise: true) do
+          system("tar -tzf #{Shellwords.escape(latest)} >/dev/null") or raise("tar verify failed")
+        end
         FileUtils.rm_rf(data_dir)
         FileUtils.mkdir_p(data_dir)
         Logs.try!("snapshot restore", raise: true) do
-          system("tar -xzf #{Shellwords.escape(latest)} -C #{Shellwords.escape(data_dir)}") or raise("tar install_packageact failed")
+          system("tar -xzf #{Shellwords.escape(latest)} -C #{Shellwords.escape(data_dir)}") or raise("tar extract failed")
         end
         FileUtils.chown_R(user, group, data_dir)
         FileUtils.chmod_R(mode, data_dir)
       end
       return true
     end
-    return true unless Dir.exist?(data_dir) && !Dir.glob("#{data_dir}/*").empty? # true to be idempotent integrable before installation
+    return true unless Dir.exist?(data_dir) && !Dir.children(data_dir).empty? # true to be idempotent integrable before installation
 
     FileUtils.mkdir_p(File.dirname(snapshot))
     Logs.try!("snapshot creation", raise: true) do
@@ -121,69 +125,120 @@ module Utils
         (raise and not result) ? raise(message) : result
       else return response end
     rescue Exception => e
-      message = "[#{uri}] #{e.message}"; raise ? raise(message) : Logs.error(message)
+      message = "[#{uri}] #{e.message}"; raise ? raise(message) : (Logs.error(message); nil)
     end
   end
 
-  def self.proxmox(ctx, path)
-    host    = Env.get(ctx, 'proxmox_host')
-    user    = Env.get(ctx, 'credentials_user')
-    pass    = Env.get(ctx, 'credentials_password')
-    node    = Env.get(ctx, 'proxmox_node')
+  def self.proxmox(ctx, path, retry_auth: true)
+    host = Env.get(ctx, 'proxmox_host')
+    user = Env.get(ctx, 'credentials_user')
+    pass = Env.get(ctx, 'credentials_password')
+    node = Env.get(ctx, 'proxmox_node')
 
-    response = request(uri="https://#{host}:8006/api2/json/access/ticket", log: "Proxmox: Ticket", method: Net::HTTP::Post,
-      body: URI.encode_www_form(username: user, password: pass), headers: Constants::HEADER_FORM, sensitive: true)
-    headers = { 'Cookie' => "PVEAuthCookie=#{response.json['data']['ticket']}", 'CSRFPreventionToken' => response.json['data']['CSRFPreventionToken'] }
-    request("https://#{host}:8006/api2/json/nodes/#{node}/#{path}", headers: headers).json['data']
+    @proxmox_tickets ||= {}
+    key = [host, user]
+    headers = @proxmox_tickets[key]&.then { |t| t[:exp] > Time.now ? t[:headers] : nil }
+    unless headers
+      response = request("https://#{host}:8006/api2/json/access/ticket", log: "Proxmox: Ticket", method: Net::HTTP::Post,
+        body: URI.encode_www_form(username: user, password: pass), headers: Constants::HEADER_FORM, sensitive: true)
+      data = Logs.blank!("proxmox auth failed", response.json&.[]('data'))
+      headers = { 'Cookie' => "PVEAuthCookie=#{data['ticket']}", 'CSRFPreventionToken' => data['CSRFPreventionToken'] }
+      @proxmox_tickets[key] = { headers: headers, exp: Time.now + 1.hours }
+    end
+
+    response = request("https://#{host}:8006/api2/json/nodes/#{node}/#{path}", headers: headers)
+    if response.code.to_i == 401 && retry_auth
+      @proxmox_tickets.delete(key)
+      return proxmox(ctx, path, retry_auth: false)
+    end
+    response.json.then { |d| d.is_a?(Hash) ? d['data'] : nil }
+  end
+
+  def self.ssh(id, ip, command = nil, stdin: nil, timeout: 10, key_dir: nil, user: Default.config)
+    key_dir ||= ENV['DIR_KEYS'].presence || File.join(ENV['PROXMOX_SHARE'].presence || '/share', '.keys')
+    key = File.join(key_dir, id.to_s)
+    return nil unless ip.present? && ::File.exist?(key)
+
+    args = ["ssh", "-o", "ConnectTimeout=#{timeout}", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-i", key, "#{user}@#{ip}"]
+    args << command if command
+    if stdin
+      IO.popen(args, "w") { |pipe| pipe.puts(stdin) }
+      $?.success?
+    else
+      out = IO.popen(args, &:read)
+      ($?.exitstatus == 255 || (!$?.success? && out.empty?)) ? nil : out
+    end
   end
 
   def self.install(ctx, owner:, repo:, app_dir:, name: nil, version: 'latest', user: Default.user, group: Default.group, extract: true, strip_components: 1)
-    Common.directories(ctx, FileUtils.mkdir_p(app_dir), owner: user, group: group, mode: 0o755)
+    Common.directories(ctx, FileUtils.mkdir_p(app_dir), owner: user, group: group, mode: '0755')
 
-    arch =  { 'amd64' => 'amd64|x86_64', 'arm64' => 'arm64|aarch64' }.fetch(Utils.arch, Utils.arch)
+    arch = { 'amd64' => 'amd64|x86_64', 'arm64' => 'arm64|aarch64' }.fetch(Utils.arch, Utils.arch)
     assets = ->(a) { a[:name].match?(/linux[-_](?:#{arch})/i) && !a[:name].end_with?('.asc', '.sha256', '.pem', '.deb') }
+
+    version_file = File.join(app_dir, '.version')
+    version_installed = ::File.exist?(version_file) ? ::File.read(version_file).strip.presence : nil
 
     if version == 'latest'
       release = latest(owner, repo)
       release = release.first if release.is_a?(Array)
+      unless release.is_a?(Hash) && release[:tag_name].present?
+        return false if version_installed
+        Logs.error("release '#{owner}/#{repo}' not found", raise: true)
+      end
       version = release[:tag_name].to_s.gsub(/^v/, '')
     end
 
-    if ( if ( version_installed = ::File.exist?(version_file = File.join(app_dir, '.version')) ? ::File.read(version_file).strip : nil).nil?
-           Logs.true("initial installation '#{version}'")
-         elsif Gem::Version.new(version) > Gem::Version.new(version_installed)
-           Logs.true("update from '#{version_installed}' to '#{version}'")
-         else Logs.false("no update required '#{version_installed}' to '#{version}'") end )
+    updated = if version_installed.nil?
+      Logs.true("initial installation '#{version}'")
+    elsif Gem::Version.new(version) > Gem::Version.new(version_installed)
+      Logs.true("update from '#{version_installed}' to '#{version}'")
+    else
+      Logs.false("no update required '#{version_installed}' to '#{version}'")
+    end
 
-      release = request(Constants::URI_GITHUB_TAG.call(owner, repo, version), headers: { 'Accept' => 'application/vnd.github+json' }, expect: true).json unless release
+    if updated
+      unless release
+        response = request(Constants::URI_GITHUB_TAG.call(owner, repo, version), headers: { 'Accept' => 'application/vnd.github+json' })
+        Logs.error("release '#{repo}' '#{version}' not found", raise: true) unless response.is_a?(Net::HTTPSuccess)
+        release = response.json(symbolize_names: true)
+      end
+
       download_url, filename = (
-        if (asset = release[:assets].find(&assets))
+        if (asset = Array(release[:assets]).find(&assets))
           [asset[:browser_download_url], File.basename(URI.parse(asset[:browser_download_url]).path)]
         else Logs.return("no asset for '#{arch}'", [release[:tarball_url], "#{repo}-#{version}.tar.gz"], level: :warn) end )
 
       install_package = -> do Dir.mktmpdir do |tmpdir|
-        Utils.download(ctx, (path = File.join(tmpdir, filename)), download_url)
-        if extract && path.end_with?('.tar.gz', '.tgz', '.zip')
+        Utils.download(ctx, (path = File.join(tmpdir, filename)), download_url, owner: user, group: group)
+        if extract && path.end_with?('.tar.gz', '.tgz')
           system("tar -xzf #{Shellwords.escape(path)} --strip-components=#{strip_components} -C #{Shellwords.escape(app_dir)}") or
-            Logs.error("extract failed for #{path}", raise: true); next false unless Dir.glob('**/*', File::FNM_DOTMATCH, base: app_dir).any? { |file| ::File.file?(File.join(app_dir, file)) }; true
+            Logs.error("extract failed for #{path}", raise: true)
+          Dir.glob('**/*', File::FNM_DOTMATCH, base: app_dir).any? { |file| ::File.file?(File.join(app_dir, file)) }
+        elsif extract && path.end_with?('.zip')
+          system('python3', '-m', 'zipfile', '-e', path, app_dir) or
+            Logs.error("extract failed for #{path}", raise: true)
+          Dir.glob('**/*', File::FNM_DOTMATCH, base: app_dir).any? { |file| ::File.file?(File.join(app_dir, file)) }
         else FileUtils.mv(path, (target = File.join(app_dir, name || repo))); ::File.file?(target)
         end end end
       install_package.call || install_package.call || Logs.error("no files for #{repo} #{version}", raise: true)
+      FileUtils.chown_R(user, group, app_dir)
     end
 
     Ctx.dsl(ctx).file version_file do
-      content version.to_s; owner Default.user; group Default.group; mode '0755'
+      content version.to_s; owner user; group group; mode '0755'
       action :create
     end
-    return version
+    updated ? version : false
   end
 
   def self.download(ctx, path, url, owner: Default.user, group: Default.group, mode: '0755', action: :create)
+    FileUtils.mkdir_p(File.dirname(path)) if action == :create
     Common.directories(Ctx.dsl(ctx), File.dirname(path), owner: owner, group: group, mode: mode)
     Ctx.dsl(ctx).remote_file path do
       source Logs.return("download", url.respond_to?(:call)? lazy { url.call } : url, level: :info)
       owner owner; group group; mode mode; action action
-    end.run_action(action)
+    end.tap { |r| r.run_action(action) }
   end
 
   def self.latest(owner, repo)

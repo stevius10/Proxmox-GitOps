@@ -1,5 +1,3 @@
-require 'ipaddr'
-
 Env.dump(self, *Default.defaults(self), repo: Default.name(self))
 
 Common.directories(self, [ node['proxy']['dir']['app'], node['proxy']['dir']['config'], node['proxy']['dir']['logs'] ] )
@@ -7,7 +5,8 @@ Common.directories(self, [ node['proxy']['dir']['app'], node['proxy']['dir']['co
 package 'golang-go'
 
 ruby_block "get_xcaddy" do block do
-  Utils.install(self, owner: 'caddyserver', repo: 'xcaddy', app_dir: node['proxy']['dir']['app'], strip_components: 0)
+  node.run_state['proxy_build'] = Utils.install(self, owner: 'caddyserver', repo: 'xcaddy', app_dir: node['proxy']['dir']['app'], strip_components: 0) ||
+    !::File.exist?("#{node['proxy']['dir']['app']}/caddy")
 end end
 
 execute 'build_caddy' do
@@ -15,14 +14,15 @@ execute 'build_caddy' do
     Array(node['proxy']['modules']).compact.map { |m| "--with #{m}" }.join(' '),
     "--output #{node['proxy']['dir']['app']}/caddy" ].reject(&:empty?).join(' ')
   user node['app']['user']
+  only_if { node.run_state['proxy_build'] }
   action :run
 end
 
 ruby_block 'proxmox_containers' do
   block do
-    node.run_state['proxy_hosts'] = Utils.proxmox(node, 'lxc').map do |state|
+    node.run_state['proxy_hosts'] = Array(Utils.proxmox(node, 'lxc')).map do |state|
       config = Utils.proxmox(node, "lxc/#{state['vmid']}/config")
-      ip = config['net0'] ? config['net0'].match(/ip=([\d\.]+)/)&.[](1) : "404"
+      ip = config&.dig('net0')&.match(/ip=([\d\.]+)/)&.[](1) || "404"
       "#{state['name']}.#{node['proxy']['config']['domain']} #{ip} #{state['name']}"
     end
   end
@@ -47,10 +47,8 @@ template "#{node['proxy']['dir']['app']}/Caddyfile" do
     internal: node['proxy']['config']['internal'] )
 end
 
-ruby_block "#{self.cookbook_name}_application" do block do
-  Common.application(self, cookbook_name, actions: [:start, :enable],
-    exec: "#{node['proxy']['dir']['app']}/caddy run --config #{node['proxy']['dir']['app']}/Caddyfile",
-    subscribe: ["template[#{node['proxy']['dir']['app']}/Caddyfile]", "remote_directory[#{node['proxy']['dir']['config']}]"],
-    unit: { 'Unit' => { 'Wants' => 'share.service', 'After' => 'network.target share.service' },
-      'Service' => { 'AmbientCapabilities' => 'CAP_NET_BIND_SERVICE' } } )
-end end
+Common.application(self, cookbook_name, actions: [:start, :enable],
+  exec: "#{node['proxy']['dir']['app']}/caddy run --config #{node['proxy']['dir']['app']}/Caddyfile",
+  subscribe: ["template[#{node['proxy']['dir']['app']}/Caddyfile]", "remote_directory[#{node['proxy']['dir']['config']}]"],
+  unit: { 'Unit' => { 'Wants' => 'share.service', 'After' => 'network.target share.service' },
+    'Service' => { 'AmbientCapabilities' => 'CAP_NET_BIND_SERVICE' } } )

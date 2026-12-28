@@ -137,3 +137,7 @@ package() {
     fi
   done > "$out" <<< "$file_list"
 }
+
+snapshot() {
+  tar -czf "../${PWD##*/}-$(date +%y%m%d-%H%M).tar.gz" -C . .
+}

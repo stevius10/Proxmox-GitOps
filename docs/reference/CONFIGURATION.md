@@ -147,7 +147,7 @@ tree -a ./local/share
 
 #### Reverse Proxy
 
-The Caddy-based reverse proxy dynamically includes configuration files via `./libs/proxy/templates/Caddyfile`:
+The Caddy-based reverse proxy dynamically includes configuration files via `./libs/proxy/templates/Caddyfile.erb`:
 
 ```erb
 <%= domain %> {

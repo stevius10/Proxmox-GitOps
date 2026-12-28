@@ -3,7 +3,7 @@ name_repo = @name_repo; repository = @repository; path_source = @path_source; pa
 ruby_block "repo_#{name_repo}_files" do
   block do
     Find.find(path_source)  do |path_src|
-      next if path_src =~ /(^|\/)\.git(\/|$)/ || path_src =~ /(^|\/)\.gitmodules(\/|$)/
+      Find.prune if %w[.git .gitmodules].include?(File.basename(path_src))
       path_src_rel = path_src.sub(/^#{Regexp.escape(path_source)}\/?/, '')
       path_dst = File.join(path_destination, path_src_rel)
       if File.directory?(path_src)

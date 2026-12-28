@@ -47,8 +47,8 @@ end
 
 execute 'config_git_safe_directory' do
   command <<-SH
-    git config --global --add safe.directory "*" && \
-    git config --system --add safe.directory "*"
+    git config --global --get-all safe.directory | grep -Fxq '*' || git config --global --add safe.directory "*"
+    git config --system --get-all safe.directory | grep -Fxq '*' || git config --system --add safe.directory "*"
   SH
 end
 

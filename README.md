@@ -82,7 +82,7 @@ Proxmox-GitOps standardizes stateless infrastructure and automates container-bas
 
 ### Deployment
 
-- [Set](local/config.json) **Proxmox VE** configuration, credentials and default user. 
+- [Set](local/config.json) local configuration for **Proxmox VE** and defaults.
 
 - [Ensure](globals.json) centralized **environment variables**.
 
@@ -90,7 +90,7 @@ Proxmox-GitOps standardizes stateless infrastructure and automates container-bas
 
 - Run [`./local/run.sh`](local/run.sh) to spin up the local Docker environment.
 
-  - If [`auto.deploy`](local/config.json) is `true`, **Proxmox-GitOps** will be deployed as `config` container, and from there subsequently deploys the [container libraries](`libs`).
+  - If [`auto.deploy`](local/config.json) is `true`, **Proxmox-GitOps** will be deployed as `config` container, and from there subsequently deploys the [container libraries](libs).
 
     - Adjust [`auto.stage`](local/config.json) to override the automatic deployment stage.
 

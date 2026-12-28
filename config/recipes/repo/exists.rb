@@ -16,7 +16,7 @@ execute "repo_#{name_repo}_exists_snapshot" do
       cd #{path_working} && git submodule update --init --recursive
       find . -type d -name .git -exec rm -rf {} +
     else
-      mkdir -p #{path_working}
+      mkdir -p "#{path_working}"
     fi
   EOH
   user node['app']['user']

@@ -5,7 +5,7 @@
 ## Table of Contents
 - [Overview](#overview)
 - [Architecture](#architecture)
-  - [Core Concepts](#core-concepts)
+  - [Concepts](#concepts)
   - [Design](#design)
   - [Trade-offs](#trade-offs)
 - [Usage](#usage)
@@ -25,7 +25,7 @@
 
 Proxmox-GitOps implements a self-contained GitOps environment for provisioning and orchestrating Linux Containers (LXC) on Proxmox VE.
 
-Encapsulating infrastructure within an extensible monorepository - recursively resolved from Git submodules at runtime - it provides a comprehensive Infrastructure-as-Code (IaC) abstraction for an entire, automated container-based infrastructure.
+Encapsulating infrastructure within an extensible monorepository - recursively resolved from Git submodules at runtime - it provides a comprehensive Infrastructure-as-Code (IaC) abstraction for an entire automated, container-based infrastructure.
 
 <p align="center"><br>
   <a href="docs/demo.gif" target="_blank" rel="noopener noreferrer">
@@ -35,7 +35,7 @@ Encapsulating infrastructure within an extensible monorepository - recursively r
 
 ## Architecture
 
-The architecture is based on a multi-stage pipeline capable of recursively deploying and configuring itself as a self-managed control plane.
+Proxmox-GitOps is an infrastructure automation framework capable of recursively deploying and configuring itself and its container libraries on Proxmox VE.
 
 <p align="center">
   <a href="docs/concept.svg" target="_blank" rel="noopener noreferrer">
@@ -43,34 +43,34 @@ The architecture is based on a multi-stage pipeline capable of recursively deplo
   </a>
 </p>
 
-Initial bootstrapping is performed via a local Docker environment, with subsequent deployments targeting Proxmox VE.  
+Initial bootstrapping is performed in a local Docker environment, with subsequent pipeline-based deployments targeting Proxmox VE.
 
-### Core Concepts
+### Concepts
 
-Proxmox-GitOps standardizes stateless infrastructure and automates container-based deployment on Proxmox VE. 
+Proxmox-GitOps standardizes infrastructure provisioning and establishes a common baseline for container configuration.
 
 | Concept | Approach | Reasoning |
 |:---|:---|:---|
-| **Desired State**         | Monorepository as Single Source of Truth represents the entire infrastructure state. | Deterministic bootstrap from code over version history. |
-| **Self-Containment**      | The composite monorepository is pushed to a local container, triggering a pipeline that provisions onto Proxmox. | Fully automated infrastructure deployment mirroring local development. |
-| **Dynamic Configuration** | Imperative logic (e.g. `config/recipes/repo.rb`) used for dynamic, cross-layer state management. | Declarative approach intractable for dynamic cross-layer changes (e.g. submodule remote rewriting). |
-| **Monorepository**        | Centralizes infrastructure as a single code artifact, utilizing submodules for modular composition. | Provides modular container base; dynamically resolved for container-specific workflow control. |
+| **Desired State**         | The monorepository is the Single Source of Truth for the desired infrastructure state. | Reproducible provisioning of the entire infrastructure from version-controlled code. |
+| **Self-Containment**      | The composite monorepository includes provisioning logic, enabling automated pipeline-based deployment on Proxmox VE. | Fully automated infrastructure deployment mirroring the local development workflow. |
+| **Dynamic Configuration** | Imperative logic resolves environment-specific references at runtime. | Reuse of common infrastructure definitions across deployment environments. |
+| **Monorepository**        | Git submodules enable modular composition of the infrastructure within a single code artifact. | Separation of concerns between the reusable configuration baseline and container-specific application logic. |
 
 ### Design
 
-- **Decoupled Architecture:** Containers operate independently, allowing for runtime replacement and detached operation.
+- **Decoupled Architecture:** Containers operate independently, allowing for individual replacement at runtime and detached operation.
 
-- **Headless Container Configuration:** By convention, Ansible is used for provisioning (`community.proxmox` upstream); Cinc (Chef) handles modular, recursive desired-state complexity.
+- **Configuration and Provisioning:** By convention, Ansible handles provisioning through `community.proxmox`, while Cinc (Chef) manages desired-state configuration through modular, reusable recipes.
 
-- **Integrated Baseline:** The `base` role standardizes container configuration defaults. *Proxmox-GitOps* leverages this baseline and built-in infrastructure libraries to deploy itself, establishing a reproducible operational pattern to reuse for container `libs`.
+- **Integrated Baseline:** The `base` role standardizes container configuration defaults. *Proxmox-GitOps* uses this baseline and its built-in libraries to deploy itself, establishing a common deployment pattern for [container libraries](libs).
 
 ### Trade-offs
 
-- **Complexity vs. Autonomy:** Self-containment increases complexity to achieve automated bootstrap and reproducible behavior.
+- **Complexity:** Self-containment introduces additional complexity to enable automated bootstrapping and consistent deployment behavior across local development and production environments.
 
-- **Git as State Engine:** Uses Git as a state engine rather than for versioning in volatile, stateless contexts. Monorepository representation, however, encapsulates the entire infrastructure as a self-contained asset suited for version control.
+- **Git as State Engine:** Dynamically generated repositories represent the deployment state and may be recreated during provisioning. The composite monorepository allows the entire infrastructure definition to be versioned independently of individual repository lifecycles.
 
-- **Automation vs. API Token Restriction:** Since Proxmox VE 9, stricter privilege separation prevents API tokens from creating privileged containers with mounts. Automation capabilities, however, are mainly within the root user context. As a consequence, root user-based API access is used for Proxmox VE authentication. 
+- **Automation vs. API Token Restriction:** Since Proxmox VE 9, stricter privilege separation prevents API tokens from creating privileged containers with mounts. Automation capabilities, however, are mainly within the root user context. As a consequence, root user-based API access is used for Proxmox VE authentication.
 
 ## Usage
 
@@ -82,7 +82,7 @@ Proxmox-GitOps standardizes stateless infrastructure and automates container-bas
 
 ### Deployment
 
-- [Set](local/config.json) **Proxmox VE** configuration, credentials and default user. 
+- [Set](local/config.json) local configuration for **Proxmox VE** and defaults.
 
 - [Ensure](globals.json) centralized **environment variables**.
 
@@ -90,7 +90,7 @@ Proxmox-GitOps standardizes stateless infrastructure and automates container-bas
 
 - Run [`./local/run.sh`](local/run.sh) to spin up the local Docker environment.
 
-  - If [`auto.deploy`](local/config.json) is `true`, **Proxmox-GitOps** will be deployed as `config` container, and from there subsequently deploys the [container libraries](`libs`).
+  - If [`auto.deploy`](local/config.json) is `true`, **Proxmox-GitOps** will be deployed as `config` container, and from there subsequently deploys the [container libraries](libs).
 
     - Adjust [`auto.stage`](local/config.json) to override the automatic deployment stage.
 

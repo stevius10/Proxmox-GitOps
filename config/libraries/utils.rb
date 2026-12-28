@@ -5,6 +5,7 @@ require 'digest'
 require 'fileutils'
 require 'json'
 require 'net/http'
+require 'open3'
 require 'openssl'
 require 'shellwords'
 require 'socket'
@@ -156,18 +157,17 @@ module Utils
 
   def self.ssh(id, ip, command = nil, stdin: nil, timeout: 10, key_dir: nil, user: Default.config)
     key_dir ||= ENV['DIR_KEYS'].presence || File.join(ENV['PROXMOX_SHARE'].presence || '/share', '.keys')
-    key = File.join(key_dir, id.to_s)
-    return nil unless ip.present? && ::File.exist?(key)
+    key = File.join(key_dir, id.to_s); label = "ssh #{id} (#{user}@#{ip})"
+    return Logs.nil("#{label}: key unavailable") unless File.file?(key) && File.readable?(key)
 
-    args = ["ssh", "-o", "ConnectTimeout=#{timeout}", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-i", key, "#{user}@#{ip}"]
-    args << command if command
-    if stdin
-      IO.popen(args, "w") { |pipe| pipe.puts(stdin) }
-      $?.success?
-    else
-      out = IO.popen(args, &:read)
-      ($?.exitstatus == 255 || (!$?.success? && out.empty?)) ? nil : out
-    end
+    args = ['ssh', '-o', "ConnectTimeout=#{timeout}", '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=no', '-i', key, "#{user}@#{ip}"]; args << command if command
+    input = stdin.to_s; input += "\n" if stdin && !input.end_with?("\n")
+    output, _, status = Open3.capture3(*args, stdin_data: input)
+    status.success? ? Logs.debug("#{label}: success") : Logs.warn("#{label}: #{status.signaled? ? "signal #{status.termsig}" : "exit #{status.exitstatus}"}")
+
+    return status.success? if stdin; return nil if status.exitstatus == 255 || (!status.success? && output.empty?); output
+  rescue SystemCallError => e
+    Logs.error("#{label}: #{e.class}"); stdin ? false : nil
   end
 
   def self.install(ctx, owner:, repo:, app_dir:, name: nil, version: 'latest', user: Default.user, group: Default.group, extract: true, strip_components: 1)
@@ -189,47 +189,48 @@ module Utils
       version = release[:tag_name].to_s.gsub(/^v/, '')
     end
 
-    updated = if version_installed.nil?
-      Logs.true("initial installation '#{version}'")
-    elsif Gem::Version.new(version) > Gem::Version.new(version_installed)
-      Logs.true("update from '#{version_installed}' to '#{version}'")
-    else
-      Logs.false("no update required '#{version_installed}' to '#{version}'")
+    updated = (
+      if version_installed.nil?
+        Logs.true("initial installation '#{version}'")
+      elsif Gem::Version.new(version) > Gem::Version.new(version_installed)
+        Logs.true("update from '#{version_installed}' to '#{version}'")
+      else Logs.false("no update required '#{version_installed}' to '#{version}'")
+    end )
+    return false unless updated
+
+    unless release
+      response = request(Constants::URI_GITHUB_TAG.call(owner, repo, version), headers: { 'Accept' => 'application/vnd.github+json' })
+      Logs.error("release '#{repo}' '#{version}' not found", raise: true) unless response.is_a?(Net::HTTPSuccess)
+      release = response.json(symbolize_names: true)
     end
 
-    if updated
-      unless release
-        response = request(Constants::URI_GITHUB_TAG.call(owner, repo, version), headers: { 'Accept' => 'application/vnd.github+json' })
-        Logs.error("release '#{repo}' '#{version}' not found", raise: true) unless response.is_a?(Net::HTTPSuccess)
-        release = response.json(symbolize_names: true)
-      end
+    download_url, filename = (
+      if (asset = Array(release[:assets]).find(&assets))
+        [asset[:browser_download_url], File.basename(URI.parse(asset[:browser_download_url]).path)]
+      else Logs.return("no asset for '#{arch}'", [release[:tarball_url], "#{repo}-#{version}.tar.gz"], level: :warn) end )
 
-      download_url, filename = (
-        if (asset = Array(release[:assets]).find(&assets))
-          [asset[:browser_download_url], File.basename(URI.parse(asset[:browser_download_url]).path)]
-        else Logs.return("no asset for '#{arch}'", [release[:tarball_url], "#{repo}-#{version}.tar.gz"], level: :warn) end )
+    install_package = -> do Dir.mktmpdir do |tmpdir|
+      Utils.download(ctx, (path = File.join(tmpdir, filename)), download_url, owner: user, group: group)
+      Dir.mkdir((files = File.join(tmpdir, 'files')))
 
-      install_package = -> do Dir.mktmpdir do |tmpdir|
-        Utils.download(ctx, (path = File.join(tmpdir, filename)), download_url, owner: user, group: group)
-        if extract && path.end_with?('.tar.gz', '.tgz')
-          system("tar -xzf #{Shellwords.escape(path)} --strip-components=#{strip_components} -C #{Shellwords.escape(app_dir)}") or
-            Logs.error("extract failed for #{path}", raise: true)
-          Dir.glob('**/*', File::FNM_DOTMATCH, base: app_dir).any? { |file| ::File.file?(File.join(app_dir, file)) }
-        elsif extract && path.end_with?('.zip')
-          system('python3', '-m', 'zipfile', '-e', path, app_dir) or
-            Logs.error("extract failed for #{path}", raise: true)
-          Dir.glob('**/*', File::FNM_DOTMATCH, base: app_dir).any? { |file| ::File.file?(File.join(app_dir, file)) }
-        else FileUtils.mv(path, (target = File.join(app_dir, name || repo))); ::File.file?(target)
-        end end end
-      install_package.call || install_package.call || Logs.error("no files for #{repo} #{version}", raise: true)
-      FileUtils.chown_R(user, group, app_dir)
-    end
+      if extract && path.end_with?('.tar.gz', '.tgz')
+        system('tar', '-xzf', path, "--strip-components=#{strip_components}", '-C', files) or Logs.error("extract failed for #{path}", raise: true)
+      elsif extract && path.end_with?('.zip')
+        system('python3', '-m', 'zipfile', '-e', path, files) or Logs.error("extract failed for #{path}", raise: true)
+      else FileUtils.mv(path, File.join(app_dir, name || repo)); next true end
+
+      next false unless Dir.glob('**/*', File::FNM_DOTMATCH, base: files).any? { |file| ::File.file?(File.join(files, file)) }
+      FileUtils.cp_r("#{files}/.", app_dir); true
+    end end
+
+    install_package.call || install_package.call || Logs.error("no files for #{repo} #{version}", raise: true)
+    FileUtils.chown_R(user, group, app_dir)
 
     Ctx.dsl(ctx).file version_file do
       content version.to_s; owner user; group group; mode '0755'
       action :create
     end
-    updated ? version : false
+    version
   end
 
   def self.download(ctx, path, url, owner: Default.user, group: Default.group, mode: '0755', action: :create)
@@ -238,7 +239,7 @@ module Utils
     Ctx.dsl(ctx).remote_file path do
       source Logs.return("download", url.respond_to?(:call)? lazy { url.call } : url, level: :info)
       owner owner; group group; mode mode; action action
-    end.tap { |r| r.run_action(action) }
+    end.tap { |r| r.run_action(action); r.action(:nothing) }
   end
 
   def self.latest(owner, repo)

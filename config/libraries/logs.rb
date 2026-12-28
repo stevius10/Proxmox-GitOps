@@ -2,12 +2,13 @@ module Logs
 
   FORMAT="\e[1m[%s] %s (%s:%d)\e[0m"; NO_FORMAT="%s (%s:%d)"
 
-  def self.log(msg = nil, verbose: true, level: :info)
+  def self.log(*args, verbose: true, level: :info)
     frames = caller_locations(2, 60); loc = frames.find { |f| f.path != __FILE__ } || frames.first
     file = File.basename(loc.path); line = loc.lineno; now = Time.now.utc
     ctx = (loc.respond_to?(:label) ? loc.label : loc.to_s).sub(/block.*in /, '').then { |v| %w[from_file Object#include].include?(v) ? nil : v }
     return (ctx ? "[#{ctx}]#{file}:#{line}" : "#{file}:#{line}") unless verbose
 
+    msg = args.flatten.reject(&:blank?).join("\n")
     body = ctx ? format(FORMAT, ctx, msg, file, line) : format(NO_FORMAT, msg, file, line)
     out = "[#{now.strftime('%d-%m-%y')}][#{now.strftime('%H:%M:%S')}] #{level.to_s.upcase}: #{body}\n"
 
@@ -16,13 +17,10 @@ module Logs
     else; $stdout.write(out); end
   end
 
-  def self.info(msg); log(msg) end; def self.warn(msg); log(msg, level: :warn) end
-  def self.error(msg, raise: false); log(msg, level: :error); raise msg if raise end
-
-  def self.debug(*args, level: :debug)
-    message = args.reject(&:blank?).join(", ")
-    log("(debug) #{message}", level: level)
-  end
+  def self.info(*args); log(*args) end
+  def self.warn(*args); log(*args, level: :warn) end
+  def self.error(*args, raise: false); log(*args, level: :error); raise args.first if raise end
+  def self.debug(*args, level: :debug); log("(debug) #{args.flatten.reject(&:blank?).join(', ')}", level: level) end
 
   def self.return(label, result, level: :debug)
     log("#{label}: #{result}", level: level); return result
@@ -38,7 +36,7 @@ module Logs
 
   class << self
     { true: true, false: false, nil: nil }.each do |name, value|
-      define_method(name) do |msg| info(msg); value end
-    end
-  end
+      define_method(name) do |*args, level: :info| log(*args, level: level); value
+  end end end
+
 end

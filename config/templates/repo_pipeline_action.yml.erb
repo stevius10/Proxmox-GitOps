@@ -25,7 +25,7 @@ jobs:
   include:
     runs-on: shell
     steps:
-      - uses: main/config/.gitea/actions@main
+      - uses: main/config/.gitea/actions/container@main
         with:
           repo: ${{ gitea.repository }}
           branch: ${{ gitea.ref_name }}

@@ -130,35 +130,20 @@ module Utils
     end
   end
 
-  def self.proxmox(ctx, path, retry_auth: true)
-    host = Env.get(ctx, 'proxmox_host')
-    user = Env.get(ctx, 'credentials_user')
-    pass = Env.get(ctx, 'credentials_password')
-    node = Env.get(ctx, 'proxmox_node')
-
-    @proxmox_tickets ||= {}
-    key = [host, user]
-    headers = @proxmox_tickets[key]&.then { |t| t[:exp] > Time.now ? t[:headers] : nil }
-    unless headers
-      response = request("https://#{host}:8006/api2/json/access/ticket", log: "Proxmox: Ticket", method: Net::HTTP::Post,
-        body: URI.encode_www_form(username: user, password: pass), headers: Constants::HEADER_FORM, sensitive: true)
-      data = Logs.blank!("proxmox auth failed", response.json&.[]('data'))
-      headers = { 'Cookie' => "PVEAuthCookie=#{data['ticket']}", 'CSRFPreventionToken' => data['CSRFPreventionToken'] }
-      @proxmox_tickets[key] = { headers: headers, exp: Time.now + 1.hours }
-    end
-
-    response = request("https://#{host}:8006/api2/json/nodes/#{node}/#{path}", headers: headers)
-    if response.code.to_i == 401 && retry_auth
-      @proxmox_tickets.delete(key)
-      return proxmox(ctx, path, retry_auth: false)
-    end
-    response.json.then { |d| d.is_a?(Hash) ? d['data'] : nil }
-  end
-
-  def self.ssh(id, ip, command = nil, stdin: nil, timeout: 10, key_dir: nil, user: Default.config)
+  def self.ssh(id, ip, command = nil, env: {}, stdin: nil, timeout: 10, key_dir: nil, user: Default.config, &block)
+    command = block.call if block
     key_dir ||= ENV['DIR_KEYS'].presence || File.join(ENV['PROXMOX_SHARE'].presence || '/share', '.keys')
     key = File.join(key_dir, id.to_s); label = "ssh #{id} (#{user}@#{ip})"
     return Logs.nil("#{label}: key unavailable") unless File.file?(key) && File.readable?(key)
+
+    unless env.empty?
+      exports = env.map do |k, v|
+        raise ArgumentError, 'invalid environment variable' unless k.to_s.match?(/\A[A-Za-z_][A-Za-z0-9_]*\z/)
+        raise ArgumentError, 'invalid terminal value' if v.to_s.match?(/[[:cntrl:]]/)
+        "#{k}=#{Shellwords.escape(v.to_s)}"
+      end
+      command = "export #{exports.join(' ')} && #{command}"
+    end
 
     args = ['ssh', '-o', "ConnectTimeout=#{timeout}", '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=no', '-i', key, "#{user}@#{ip}"]; args << command if command
     input = stdin.to_s; input += "\n" if stdin && !input.end_with?("\n")

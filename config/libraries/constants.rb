@@ -3,8 +3,6 @@ module Constants
   LOCALHOST = "127.0.0.1".freeze
   ENV_STAGE = 'STAGE'.freeze
 
-
-
   API_PATH_PROXMOX = ->(host, path, scheme='https') { "#{scheme}://#{host}:8006/api2/json/#{path}" }
 
   API_PATH_REPOSITORIES = ->(uri, owner=nil, repo=nil, target="") {

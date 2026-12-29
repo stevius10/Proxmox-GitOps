@@ -1,7 +1,7 @@
 name: ruby
 
 on:
-  workflow_dispatch:
+  workflow_dispatch: {}
 <% if @cron && !@cron.empty? %>
   schedule:
     - cron: '<%= @cron %>'

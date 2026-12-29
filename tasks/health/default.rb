@@ -1,4 +1,4 @@
-# ! cron '0 */3 * * *'
+# ! cron UPDATE_HEALTH
 
 %w(. ../config ../../config).each do |dir| d = File.join(__dir__, dir, 'libraries')
   Dir[File.join(d, '**', '*.rb')].sort.each { |f| require f } if Dir.exist?(d)

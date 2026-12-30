@@ -35,7 +35,7 @@
     "update": {
         "health":     "@hourly",
         "container":  "@daily",
-        "host":       "@weekly"
+        "host":       ""
     }
 
 }

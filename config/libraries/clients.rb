@@ -50,24 +50,19 @@ module Clients
     def request(path, method: Net::HTTP::Get, body: nil, retry_auth: true)
       uri = Constants::API_PATH_PROXMOX.call(@host, "nodes/#{@node}/#{path}")
       response = Utils.request(uri, method: method, headers: headers, body: body && URI.encode_www_form(body), sensitive: true, verify: OpenSSL::SSL::VERIFY_NONE, log: true)
-      (@headers = nil and return request(path, method: method, body: body, retry_auth: false)) if response.code.to_i == 401 && retry_auth
-      Logs.error("[#{@node}] #{path}: #{response.code}") unless response.is_a?(Net::HTTPSuccess)
+      return (@headers = nil; request(path, method: method, body: body, retry_auth: false)) if response.code.to_i == 401 && retry_auth
+      Logs.error("[#{@node}] #{path}: #{response.code}", raise: true) unless response.is_a?(Net::HTTPSuccess)
       response.json.fetch('data')
     end; alias_method :get, :request
 
-    def each
+    def containers
       return enum_for(__method__) unless block_given?
       get('lxc').each { |container| yield container, get("lxc/#{container['vmid']}/config") }
     end
 
     def execute(command = nil, env: {}, &block)
       command = block ? block.call : command
-      exports = env.map do |k, v|
-        raise ArgumentError, 'invalid environment variable' unless k.to_s.match?(/\A[A-Za-z_][A-Za-z0-9_]*\z/)
-        raise ArgumentError, 'invalid terminal value' if v.to_s.match?(/[[:cntrl:]]/)
-        "#{k}=#{Shellwords.escape(v.to_s)}"
-      end
-      command = "export #{exports.join(' ')} && #{command}" unless exports.empty?
+      command = [Utils.export(env), command].compact.join(' && ')
 
       terminal do |driver, socket, ticket|
         marker = SecureRandom.hex(12); state = :auth; buffer = ''.b; status = nil

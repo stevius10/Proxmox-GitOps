@@ -19,6 +19,6 @@ def update_container(id, ip)
     "-i", "/share/.keys/#{id}", "config@#{ip}", "sudo sh" ], "w") { |pipe| pipe.puts script }
 end
 
-Clients::Proxmox.new(ctx).each do |container, config|
+Clients::Proxmox.new(ctx).containers do |container, config|
   update_container(container['vmid'], (config['net0'] && config['net0'][/ip=(\d+\.\d+\.\d+\.\d+)/, 1]))
 end

@@ -10,7 +10,7 @@ def check_service(name, id, ip)
   result ? result.strip : 'unreachable'
 end
 
-(client = Clients::Proxmox.new(ctx)).each do |container, config|
+(client = Clients::Proxmox.new(ctx)).containers do |container, config|
   id = container['vmid']
   current = client.get("lxc/#{id}/status/current")
   runtime = Default.runtime(hostname = config['hostname'].or(id))

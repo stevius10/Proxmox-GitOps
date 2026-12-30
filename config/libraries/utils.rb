@@ -46,6 +46,15 @@ module Utils
     { 'x86_64'=>'amd64', 'aarch64'=>'arm64', 'arm64'=>'arm64', 'armv7l'=>'armv7' }.fetch(`uname -m`.strip, 'amd64')
   end
 
+  def self.export(env)
+    return nil if env.empty?
+    exports = env.map do |k, v|
+      raise ArgumentError, 'invalid environment variable' unless k.to_s.match?(/\A[A-Za-z_][A-Za-z0-9_]*\z/)
+      raise ArgumentError, 'invalid terminal value' if v.to_s.match?(/[[:cntrl:]]/)
+      "#{k}=#{Shellwords.escape(v.to_s)}"
+    end; "export #{exports.join(' ')}"
+  end
+
   def self.read(path = (ENV['PWD'] || Dir.pwd), *parts)
     File.read(parts.empty? ? path : File.expand_path(File.join(*parts.compact.reject(&:empty?).map(&:to_s)), path.or(Dir.pwd)))
   end
@@ -131,19 +140,13 @@ module Utils
   end
 
   def self.ssh(id, ip, command = nil, env: {}, stdin: nil, timeout: 10, key_dir: nil, user: Default.config, &block)
-    command = block.call if block
     key_dir ||= ENV['DIR_KEYS'].presence || File.join(ENV['PROXMOX_SHARE'].presence || '/share', '.keys')
     key = File.join(key_dir, id.to_s); label = "ssh #{id} (#{user}@#{ip})"
     return Logs.nil("#{label}: key unavailable") unless File.file?(key) && File.readable?(key)
 
-    unless env.empty?
-      exports = env.map do |k, v|
-        raise ArgumentError, 'invalid environment variable' unless k.to_s.match?(/\A[A-Za-z_][A-Za-z0-9_]*\z/)
-        raise ArgumentError, 'invalid terminal value' if v.to_s.match?(/[[:cntrl:]]/)
-        "#{k}=#{Shellwords.escape(v.to_s)}"
-      end
-      command = "export #{exports.join(' ')} && #{command}"
-    end
+    command = block.call if block
+    command = 'sh -s' if command.nil? && stdin && env.any?
+    command = [export(env), command].compact.join(' && ') if env.any?
 
     args = ['ssh', '-o', "ConnectTimeout=#{timeout}", '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=no', '-i', key, "#{user}@#{ip}"]; args << command if command
     input = stdin.to_s; input += "\n" if stdin && !input.end_with?("\n")

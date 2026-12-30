@@ -20,7 +20,7 @@ end
 
 ruby_block 'proxmox_containers' do
   block do
-    node.run_state['proxy_hosts'] = Clients::Proxmox.new(node).each.map do |state, config|
+    node.run_state['proxy_hosts'] = Clients::Proxmox.new(node).containers.map do |state, config|
       ip = config&.dig('net0')&.match(/ip=([\d\.]+)/)&.[](1) || "404"
       "#{state['name']}.#{node['proxy']['config']['domain']} #{ip} #{state['name']}"
     end

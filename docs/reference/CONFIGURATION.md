@@ -30,10 +30,19 @@ jq '
 
 #### Deployment and Automation
 
-Run `./local/run.sh` to start the local Docker environment.
+#### Deployment and Automation
 
-* If `auto.deploy` (`./local/config.json` or `./local/config.local.json`)  is set to `true`, `./local/run.sh`  deploys `Proxmox-GitOps` to Proxmox VE as the `config` container, which then deploys the container libraries (`/libs`).
-* Otherwise, trigger the deployment manually by accepting the pull request, either at `http://localhost:8080/main/config` or in the `config` container for the respective container library.
+Run [`./local/run.sh`](../../local/run.sh) to set up the local Docker environment.
+
+* Accept the [Pull Request](http://localhost:8080/main/config) to deploy `Proxmox-GitOps` as the `config` container on Proxmox VE.
+* Subsequently, accept the respective Pull Requests in the `config` container to deploy the container libraries (`/libs`).
+
+Alternatively, use `-d` or `--deploy [stage]` to deploy the entire infrastructure automatically (default `main`).
+
+```bash
+./local/run.sh --deploy
+./local/run.sh --deploy stage
+```
 
 ### Configuration Reference
 
@@ -62,11 +71,6 @@ General **configuration** and **credentials** (`./local/config.json` or `./local
   "user": {
     "login": "(set)",
     "password": "(set)"
-  },
-
-  "auto": {
-    "deploy": "(adjust)",
-    "stage": "(adjust)"
   },
 
   "settings": {

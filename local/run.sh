@@ -147,7 +147,7 @@ else
   # Local Development and Reconfiguration
   if [[ -z "${SUFFIXES+x}" ]]; then if [[ "${LIB}" != "config" ]]; then SUFFIXES=("default"); else SUFFIXES=("repo"); fi; fi
 
-  while true; do echo -n "$LIB::${SUFFIXES[*]} or $LIB::"; read -r input || break; [[ -n "$input" ]] && read -ra SUFFIXES <<< "$input"
+  while true; do echo -n "$LIB::${SUFFIXES[*]} or $LIB::"; read -r input || break; [[ -n "$input" ]] && read -r -a SUFFIXES <<< "$input"
     files && (for s in "${SUFFIXES[@]}"; do configuration "$s"; done)
 
     if [[ "${RESTART}" == "true" ]]; then

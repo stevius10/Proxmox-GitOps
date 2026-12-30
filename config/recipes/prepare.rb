@@ -6,7 +6,7 @@ Common.directories(self, [ (app = node['git']['dir']['app']),
 
 # Packages
 
-Common.packages(self, %w(git acl python3-pip ansible nodejs ruby-full python3-proxmoxer))
+Common.packages(self, %w(git acl python3-pip ansible nodejs ruby-full python3-proxmoxer ruby-websocket-driver))
 
 execute 'prepare_install_ansible_module_proxmox' do
   command 'ansible-galaxy collection install community.general community.proxmox'

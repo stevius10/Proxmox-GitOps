@@ -1,4 +1,4 @@
-# ! cron '0 0 * * 0'
+# ! cron UPDATE_CONTAINER
 
 %w(. ../config ../../config).each do |dir| d = File.join(__dir__, dir, 'libraries')
   Dir[File.join(d, '**', '*.rb')].sort.each { |f| require f } if Dir.exist?(d)
@@ -19,7 +19,6 @@ def update_container(id, ip)
     "-i", "/share/.keys/#{id}", "config@#{ip}", "sudo sh" ], "w") { |pipe| pipe.puts script }
 end
 
-Utils.proxmox(ctx, 'lxc').each do |container| id = container['vmid']
-  config = Utils.proxmox(ctx, "lxc/#{id}/config")
-  update_container(id, (config['net0'] && config['net0'][/ip=(\d+\.\d+\.\d+\.\d+)/, 1]))
+Clients::Proxmox.new(ctx).containers do |container, config|
+  update_container(container['vmid'], (config['net0'] && config['net0'][/ip=(\d+\.\d+\.\d+\.\d+)/, 1]))
 end

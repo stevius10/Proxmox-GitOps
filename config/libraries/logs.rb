@@ -34,6 +34,12 @@ module Logs
 
   def self.blank!(msg, value); error(msg, raise: true) if value.nil? || (value.respond_to?(:empty?) && value.empty?); value; end
 
+  def self.execution(pre = nil, post = nil, *a, level: :info, **kw, &b)
+    name = b.source_location&.join(':') || 'block'
+    log(pre || "#{name} started", level: level)
+    (result = (kw.empty? ? b.call(*a) : b.call(*a, **kw))).tap { log(post || "#{name}: #{result}", level: level) }
+  end
+
   class << self
     { true: true, false: false, nil: nil }.each do |name, value|
       define_method(name) do |*args, level: :info| log(*args, level: level); value

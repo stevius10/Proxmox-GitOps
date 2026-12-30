@@ -72,6 +72,12 @@ General **configuration** and **credentials** (`./local/config.json` or `./local
   "settings": {
     "locale": "(adjust)",
     "timezone": "(adjust)"
+  },
+
+  "update": {
+    "health": "(adjust)",
+    "container": "(adjust)",
+    "host": "(set)"
   }
 }
 

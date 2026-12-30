@@ -2,7 +2,7 @@ require_relative 'constants'
 require_relative 'utils'
 
 module Clients
-  
+
   class Git
 
     def initialize(uri, username, password)
@@ -29,7 +29,7 @@ module Clients
         get_repositories(owner, repo, target: "/actions/workflows/#{w['id']}/dispatches", body: { ref: ref, inputs: inputs }.compact, method: Net::HTTP::Post) }
     end
 
-    private
+  private
 
     def request(uri, method: Net::HTTP::Get, body: nil)
       Utils.request(uri, method: method, body: body, headers: Constants::HEADER_JSON,

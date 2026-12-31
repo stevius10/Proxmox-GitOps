@@ -35,12 +35,19 @@ Run [`./local/run.sh`](../../local/run.sh) to set up the local Docker environmen
 * Accept the [Pull Request](http://localhost:8080/main/config) to deploy `Proxmox-GitOps` as the `config` container on Proxmox VE.
 * Subsequently, accept the respective Pull Requests in the `config` container to deploy the container libraries (`/libs`).
 
-Alternatively, use `-d` or `--deploy [stage]` to deploy the entire infrastructure automatically (default `main`).
+Alternatively, use `./local/run.sh deploy [OPTIONS] [stage] [lib]` to deploy the infrastructure automatically. The default stage is `main`.
 
 ```bash
-./local/run.sh --deploy
-./local/run.sh --deploy stage
+./local/run.sh deploy                  # Full deployment on main
+./local/run.sh deploy stage            # Full deployment on stage
+./local/run.sh deploy -u               # Local Gitea
+./local/run.sh deploy bridge           # Deploy bridge to main
+./local/run.sh deploy stage bridge     # Deploy bridge to stage
+./local/run.sh deploy -r bridge -v     # Restart on reconfiguration, verbose logging
+./local/run.sh bridge                  # Local development
 ```
+
+Specifying a library implies `--unmanaged`. Local Gitea merges only that library's pull requests and skips global update and health dispatches. A release recreates the selected Proxmox container. The `config` container stays in place.
 
 ### Configuration Reference
 

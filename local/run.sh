@@ -12,24 +12,36 @@ pre() { set -eo pipefail
   if [[ "$(basename "$(pwd)")" == "local" ]]; then cd ..; fi
 }; pre
 
-use() { printf '%b' "\nUsage: $0 [OPTIONS] [<lib>]\n\n" \
-  "Options:\n  -d, --deploy [stage]\n  -h, --help\n  -i, --init [bool]\n  -l, --log-level [level]\n  -p, --port [port]\n  -r, --restart\n  -s, --suffixes [list]\n  -u, --unmanaged\n  -v, --verbose\n\n" \
-  "Actions:\n  $0 help\n  $0 sync\n\nUsage:\n  $0 --deploy stage\n  $0 --unmanaged\n  $0 -s \"customize\" -l error --restart\n\n"
+arg() { local args=(); val() { [[ -n "$2" && "$2" != -* ]] || err "missing value for $1"; }
+  use()   { printf '%b' "\nUsage: $0 [OPTIONS] [stage] [<lib>]\n\n" \
+    "Options:\n  -i, --init <bool>\n  -l, --log-level <level>\n  -p, --port <port>\n  -r, --restart\n  -s, --suffixes <list>\n  -u, --unmanaged\n  -v, --verbose\n\n" \
+    "Actions:\n  $0 deploy [stage] [<lib>]\n  $0 help\n  $0 sync\n\nUsage:\n  $0\n  $0 bridge\n  $0 deploy stage\n  $0 --unmanaged\n  $0 -s \"customize\" -l error --restart\n\n"; }
+
+  while [[ $# -gt 0 ]]; do case "$1" in
+    -i|--init)         val "$@"; INIT="$2"; shift ;;
+    -l|--log-level)    val "$@"; LOG_LEVEL="$2"; shift ;;
+    -p|--port)         val "$@"; PORT="$2"; shift ;;
+    -r|--restart)      RESTART="true" ;;
+    -s|--suffixes)      val "$@"; SUFFIXES="$2"; shift ;;
+    -u|--unmanaged)    UNMANAGED="true" ;;
+    -v|--verbose)      LOG_LEVEL="debug" ;;
+    help|-h|--help)    use; exit 0 ;;
+    -*)                err "unknown option: $1" ;;
+    *)                 args+=("$1") ;;
+  esac; shift; done; set -- "${args[@]}"
+  case "$1" in
+    deploy)
+      shift; DEPLOY=main; [[ "$1" =~ ^(main|stage)$ ]] && DEPLOY="$1" && shift
+      if [[ $# -gt 0 ]]; then
+        [[ "$1" != config && "$1" != sync && "$1" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ && -f "./libs/$1/container.env" ]] || err "unknown library: $1"; DEPLOY="$DEPLOY/$1"; UNMANAGED="true"; shift
+      fi ;;
+    sync) [[ $# -eq 1 ]] || err "unexpected argument: $2"; shift; source ./container.env || source ../container.env || true ;;
+    *) if [[ $# -gt 0 ]]; then LIB="$1"; shift; fi ;;
+  esac
+  [[ $# -eq 0 ]] || err "unexpected argument: $1"
 }
 
-arg() { while [[ $# -gt 0 ]]; do case "$1" in
-  -d|--deploy)       [[ -n "$2" && "$2" != -* ]] && DEPLOY="$2" && shift || DEPLOY="main" ;;
-  -i|--init)         [[ $# -gt 1 ]] && INIT="$2" && shift ;;
-  -l|--log-level)    [[ $# -gt 1 ]] && LOG_LEVEL="$2" && shift ;;
-  -p|--port)         [[ $# -gt 1 ]] && PORT="$2" && shift ;;
-  -r|--restart)      RESTART="true" ;;
-  -s|--suffixes)      [[ $# -gt 1 ]] && SUFFIXES="$2" && shift ;;
-  -u|--unmanaged)    UNMANAGED="true" ;;
-  -v|--verbose)      LOG_LEVEL="debug" ;;
-  help|-h|--help)    use; exit 0 ;;
-  sync)              source ./container.env || source ../container.env || true ;;
-  -*)                err "unknown option: $1" ;; *) [[ -z "$LIB" || "$LIB" == "config" ]] && LIB="$1" ;; esac; shift; done
-}; LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; UNMANAGED="false"; DEPLOY=""; SCRIPT="$(basename "$0")"; arg "$@";
+LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; UNMANAGED="false"; DEPLOY=""; SCRIPT="$(basename "$0")"; arg "$@";
 
 if [[ "$UNMANAGED" == "true" ]]; then
   case "$(uname -s)" in

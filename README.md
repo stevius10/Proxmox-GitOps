@@ -94,7 +94,7 @@ Proxmox-GitOps standardizes infrastructure provisioning and establishes a common
 
   - From there, accept the respective Pull Requests to deploy the [container libraries](libs).
 
-- Alternatively, run `./local/run.sh deploy [stage]` to deploy the entire infrastructure automatically.
+- Alternatively, run `./local/run.sh deploy` to deploy the entire infrastructure automatically.
 
 <p align="center"><br>
   <a href="docs/img/nutshell.png" target="_blank" rel="noopener noreferrer">

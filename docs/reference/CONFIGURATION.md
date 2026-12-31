@@ -30,8 +30,6 @@ jq '
 
 #### Deployment and Automation
 
-#### Deployment and Automation
-
 Run [`./local/run.sh`](../../local/run.sh) to set up the local Docker environment.
 
 * Accept the [Pull Request](http://localhost:8080/main/config) to deploy `Proxmox-GitOps` as the `config` container on Proxmox VE.

@@ -88,7 +88,7 @@ Proxmox-GitOps standardizes infrastructure provisioning and establishes a common
 
 - [Adjust](container.env) **container resource allocation**. 
 
-- Run [`./local/run.sh`](local/run.sh) to set up the local Docker environment.
+- Run [`./local/run.sh`](local/run.sh) to spin up the local Docker environment.
 
   - Accept the [Pull Request](http://localhost:8080/main/config) to deploy **Proxmox-GitOps** (`config`) on Proxmox VE.
 

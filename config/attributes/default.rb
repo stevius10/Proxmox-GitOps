@@ -46,9 +46,6 @@ default['git']['org']['tasks']        = 'tasks'
 
 default['git']['branch']['rollback']  = 'rollback'
 
-default['git']['var']['deploy']       = 'AUTO_DEPLOY'
-default['git']['var']['stage']        = 'AUTO_STAGE'
-
 default['runner']['app']['mirror']    = 'https://dl.gitea.com/gitea-runner/'
 default['runner']['app']['version']   = '6.2.1'  # latest: Utils.request(node['runner']['app']['mirror']).body.scan(/[0-9]+\.[0-9]+\.[0-9]+/).uniq.max_by { |v| Gem::Version.new(v) }
 

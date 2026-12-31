@@ -14,19 +14,19 @@ module Clients
       repositories.is_a?(Array) ? repositories : [repositories]
     end
 
-    def auto_merge(owner=nil, repo=nil, except: [])
+    def auto_merge(owner=nil, repo=nil, except: [], message: nil)
       get_repositories(owner, repo)
         .select { |r| r.is_a?(Hash) && r['name'] }
         .reject { |r| except.include?(r['name']) || [0, "0"].include?(r['open_pr_counter']) }
         .each   { |r|  get_repositories(owner, r['name'], target: "/pulls")
           .select { |rr| rr.is_a?(Hash) && rr['number'] }
-          .each { |rr| get_repositories(owner, r['name'], target: "/pulls/#{rr['number']}/merge", body: {"Do": "merge"}, method: Net::HTTP::Post) }
+          .each { |rr| get_repositories(owner, r['name'], target: "/pulls/#{rr['number']}/merge", body: { Do: "merge", MergeMessageField: message }.compact, method: Net::HTTP::Post) }
         }
     end
 
-    def run_task(repo, owner: "tasks", ref: "main")
+    def run_task(repo, owner: "tasks", ref: "main", inputs: nil)
       get_repositories(owner, repo, target: "/actions/workflows").flat_map { |w| w.is_a?(Hash) ? w['workflows'] : nil }.compact.each { |w|
-        get_repositories(owner, repo, target: "/actions/workflows/#{w['id']}/dispatches", body: { ref: ref }, method: Net::HTTP::Post) }
+        get_repositories(owner, repo, target: "/actions/workflows/#{w['id']}/dispatches", body: { ref: ref, inputs: inputs }.compact, method: Net::HTTP::Post) }
     end
 
   private

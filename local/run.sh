@@ -9,13 +9,12 @@ cfg() { local lib="${1:-}"
 pre() { set -eo pipefail
   command -v docker >/dev/null || err "missing docker"
   if command -v md5sum >/dev/null; then MD5=(md5sum); else command -v md5 >/dev/null || err "missing md5"; MD5=(md5 -q); fi
-  if [[ "$(basename "$(pwd)")" == "local" ]]; then cd ..; fi
-}; pre
+  if [[ "$(basename "$(pwd)")" == "local" ]]; then cd ..; fi; }
 
 arg() { local args=(); val() { [[ -n "$2" && "$2" != -* ]] || err "missing value for $1"; }
-  use()   { printf '%b' "\nUsage: $0 [OPTIONS] [stage] [<lib>]\n\n" \
+  use()   { printf '%b' "\nUsage: $0 [OPTIONS] [<lib>]\n\n" \
     "Options:\n  -i, --init <bool>\n  -l, --log-level <level>\n  -p, --port <port>\n  -r, --restart\n  -s, --suffixes <list>\n  -u, --unmanaged\n  -v, --verbose\n\n" \
-    "Actions:\n  $0 deploy [stage] [<lib>]\n  $0 help\n  $0 sync\n\nUsage:\n  $0\n  $0 bridge\n  $0 deploy stage\n  $0 --unmanaged\n  $0 -s \"customize\" -l error --restart\n\n"; }
+    "Actions:\n  $0 deploy [stage] [<lib>]\n  $0 help\n  $0 sync\n\nExamples:\n  $0\n  $0 deploy stage\n  $0 --unmanaged\n  $0 -s \"customize\" -l error --restart\n  $0 bridge\n\n"; }
 
   while [[ $# -gt 0 ]]; do case "$1" in
     -i|--init)         val "$@"; INIT="$2"; shift ;;
@@ -30,18 +29,14 @@ arg() { local args=(); val() { [[ -n "$2" && "$2" != -* ]] || err "missing value
     *)                 args+=("$1") ;;
   esac; shift; done; set -- "${args[@]}"
   case "$1" in
-    deploy)
-      shift; DEPLOY=main; [[ "$1" =~ ^(main|stage)$ ]] && DEPLOY="$1" && shift
+    deploy) shift; DEPLOY=main; [[ "$1" =~ ^(main|stage)$ ]] && DEPLOY="$1" && shift
       if [[ $# -gt 0 ]]; then
         [[ "$1" != config && "$1" != sync && "$1" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ && -f "./libs/$1/container.env" ]] || err "unknown library: $1"; DEPLOY="$DEPLOY/$1"; UNMANAGED="true"; shift
       fi ;;
     sync) [[ $# -eq 1 ]] || err "unexpected argument: $2"; shift; source ./container.env || source ../container.env || true ;;
     *) if [[ $# -gt 0 ]]; then LIB="$1"; shift; fi ;;
-  esac
-  [[ $# -eq 0 ]] || err "unexpected argument: $1"
-}
-
-LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; UNMANAGED="false"; DEPLOY=""; SCRIPT="$(basename "$0")"; arg "$@";
+  esac; [[ $# -eq 0 ]] || err "unexpected argument: $1"
+}; LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; UNMANAGED="false"; DEPLOY=""; SCRIPT="$(basename "$0")"; arg "$@"; pre;
 
 if [[ "$UNMANAGED" == "true" ]]; then
   case "$(uname -s)" in

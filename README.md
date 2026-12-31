@@ -68,7 +68,7 @@ Proxmox-GitOps standardizes infrastructure provisioning and establishes a common
 
 - **Complexity:** Self-containment introduces additional complexity to enable automated bootstrapping and consistent deployment behavior across local development and production environments.
 
-- **Git as State Engine:** Dynamically generated repositories represent the deployment state and may be recreated during provisioning. The composite monorepository allows the entire infrastructure definition to be versioned independently of individual repository lifecycles.
+- **Git as State Engine:** Uses Git as a state engine rather than for versioning in volatile, stateless contexts. Monorepository representation, however, encapsulates the entire infrastructure as a self-contained asset suited for version control.
 
 - **Automation vs. API Token Restriction:** Since Proxmox VE 9, stricter privilege separation prevents API tokens from creating privileged containers with mounts. Automation capabilities, however, are mainly within the root user context. As a consequence, root user-based API access is used for Proxmox VE authentication.
 

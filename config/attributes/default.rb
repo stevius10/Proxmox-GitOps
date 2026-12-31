@@ -26,7 +26,7 @@ default['git']['dir']['workspace']    = "#{node['git']['dir']['home']}/workspace
 default['git']['conf']['customize']   = true
 default['git']['conf']['repo']        = [ "./", "./base", "./config/libraries", "./libs" ]
 
-default['git']['env']['defaults']     = [ 'ip', 'id', 'host', 'unmanaged', 'proxmox', 'settings' ]
+default['git']['env']['defaults']     = [ 'ip', 'id', 'host', 'unmanaged', 'proxmox', 'settings', 'update' ]
 default['git']['env']['secrets']      = [ 'credentials', 'user' ]
 default['git']['env']['main']         = [ "./globals.json", "./globals.local.json" ] # order prioritize .*.local.*
 default['git']['env']['stage']        = [ "./globals.stage.json", "./globals.stage.local.json" ] # order prioritize .*.local.*
@@ -45,9 +45,6 @@ default['git']['org']['stage']        = 'stage'
 default['git']['org']['tasks']        = 'tasks'
 
 default['git']['branch']['rollback']  = 'rollback'
-
-default['git']['var']['deploy']       = 'AUTO_DEPLOY'
-default['git']['var']['stage']        = 'AUTO_STAGE'
 
 default['runner']['app']['mirror']    = 'https://dl.gitea.com/gitea-runner/'
 default['runner']['app']['version']   = '6.2.1'  # latest: Utils.request(node['runner']['app']['mirror']).body.scan(/[0-9]+\.[0-9]+\.[0-9]+/).uniq.max_by { |v| Gem::Version.new(v) }

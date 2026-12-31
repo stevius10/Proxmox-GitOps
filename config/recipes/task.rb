@@ -108,8 +108,9 @@ Common.directories(self, [destination, working], recreate: true)
     block do
       p = File.join(path_destination, node.run_state["#{name_repo}_script"])
       c = File.read(p).dup.force_encoding('UTF-8')
-      m = c.lines.map { |ln| ln[/^\s*#\s*!+\s*cron\s+["']([^"']+)["']/i, 1] }.compact.first
-      node.run_state["#{name_repo}_cron"] = (m || '').strip
+      m = c.lines.map { |ln| ln.match(/^\s*#\s*!+\s*cron\s+(?:["']([^"']+)["']|([A-Z0-9_]+))/i) }.compact.first
+      val = m && (m[1] || Env.get(self, m[2]))
+      node.run_state["#{name_repo}_cron"] = val ? val.to_s.strip : nil
     end
   end
 

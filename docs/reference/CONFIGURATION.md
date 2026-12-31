@@ -30,10 +30,24 @@ jq '
 
 #### Deployment and Automation
 
-Run `./local/run.sh` to start the local Docker environment.
+Run [`./local/run.sh`](../../local/run.sh) to set up the local Docker environment.
 
-* If `auto.deploy` (`./local/config.json` or `./local/config.local.json`)  is set to `true`, `./local/run.sh`  deploys `Proxmox-GitOps` to Proxmox VE as the `config` container, which then deploys the container libraries (`/libs`).
-* Otherwise, trigger the deployment manually by accepting the pull request, either at `http://localhost:8080/main/config` or in the `config` container for the respective container library.
+* Accept the [Pull Request](http://localhost:8080/main/config) to deploy `Proxmox-GitOps` as the `config` container on Proxmox VE.
+* Subsequently, accept the respective Pull Requests in the `config` container to deploy the container libraries (`/libs`).
+
+Alternatively, use `./local/run.sh deploy [OPTIONS] [stage] [lib]` to deploy the infrastructure automatically. The default stage is `main`.
+
+```bash
+./local/run.sh deploy                  # Full deployment on main
+./local/run.sh deploy stage            # Full deployment on stage
+./local/run.sh deploy -u               # Local Gitea
+./local/run.sh deploy bridge           # Deploy bridge to main
+./local/run.sh deploy stage bridge     # Deploy bridge to stage
+./local/run.sh deploy -r bridge -v     # Restart on reconfiguration, verbose logging
+./local/run.sh bridge                  # Local development
+```
+
+Specifying a library implies `--unmanaged`. Local Gitea merges only that library's pull requests and skips global update and health dispatches. A release recreates the selected Proxmox container. The `config` container stays in place.
 
 ### Configuration Reference
 
@@ -64,14 +78,15 @@ General **configuration** and **credentials** (`./local/config.json` or `./local
     "password": "(set)"
   },
 
-  "auto": {
-    "deploy": "(adjust)",
-    "stage": "(adjust)"
-  },
-
   "settings": {
     "locale": "(adjust)",
     "timezone": "(adjust)"
+  },
+
+  "update": {
+    "health": "(adjust)",
+    "container": "(adjust)",
+    "host": "(set)"
   }
 }
 

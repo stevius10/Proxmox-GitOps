@@ -22,14 +22,15 @@
         "password":   ""
     },
 
-    "auto": {
-        "deploy":     "false",
-        "stage":      "main"
-    },
-
     "settings": {
         "locale":     "en_US.UTF-8",
         "timezone":   "Etc/UTC"
+    },
+
+    "update": {
+        "health":     "@hourly",
+        "container":  "@daily",
+        "host":       ""
     }
 
 }

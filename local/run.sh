@@ -9,26 +9,34 @@ cfg() { local lib="${1:-}"
 pre() { set -eo pipefail
   command -v docker >/dev/null || err "missing docker"
   if command -v md5sum >/dev/null; then MD5=(md5sum); else command -v md5 >/dev/null || err "missing md5"; MD5=(md5 -q); fi
-  if [[ "$(basename "$(pwd)")" == "local" ]]; then cd ..; fi
-}; pre
+  if [[ "$(basename "$(pwd)")" == "local" ]]; then cd ..; fi; }
 
-use() { printf '%b' "\n  ./$SCRIPT [OPTIONS] [<lib>] [-h|--help]\n\n" \
-  "Options:\n  -d, --debug\n  -r, --restart\n  -u, --unmanaged\n  -i, --init <bool>\n  -l, --log-level <level>\n  -p, --port <port>\n  -s, --suffixes <list>\n\n" \
-  "Actions:\n  ./$SCRIPT sync\n\nUsage:\n  ./$SCRIPT --unmanaged\n  ./$SCRIPT -s \"customize\" -l error\n  ./$SCRIPT --debug --restart broker\n\n"
-}
+arg() { local args=(); val() { [[ -n "$2" && "$2" != -* ]] || err "missing value for $1"; }
+  use()   { printf '%b' "\nUsage: $0 [OPTIONS] [<lib>]\n\n" \
+    "Options:\n  -i, --init <bool>\n  -l, --log-level <level>\n  -p, --port <port>\n  -r, --restart\n  -s, --suffixes <list>\n  -u, --unmanaged\n  -v, --verbose\n\n" \
+    "Actions:\n  $0 deploy [stage] [<lib>]\n  $0 help\n  $0 sync\n\nExamples:\n  $0\n  $0 deploy stage\n  $0 --unmanaged\n  $0 -s \"customize\" -l error --restart\n  $0 bridge\n\n"; }
 
-arg() { while [[ $# -gt 0 ]]; do case "$1" in
-  -d|--debug)        LOG_LEVEL="debug" ;;
-  -r|--restart)      RESTART="true" ;;
-  -u|--unmanaged)    UNMANAGED="true" ;;
-  -i|--init)         [[ $# -gt 1 ]] && INIT="$2" && shift ;;
-  -l|--log-level)    [[ $# -gt 1 ]] && LOG_LEVEL="$2" && shift ;;
-  -p|--port)         [[ $# -gt 1 ]] && PORT="$2" && shift ;;
-  -s|--suffixes)     [[ $# -gt 1 ]] && SUFFIXES="$2" && shift ;;
-  -h|--help)         use; exit 0 ;;
-  sync)              source ./container.env || source ../container.env || true ;;
-  -*)                err "unknown option: $1" ;; *) [[ -z "$LIB" || "$LIB" == "config" ]] && LIB="$1" ;; esac; shift; done
-}; LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; UNMANAGED="false"; SCRIPT="$(basename "$0")"; arg "$@";
+  while [[ $# -gt 0 ]]; do case "$1" in
+    -i|--init)         val "$@"; INIT="$2"; shift ;;
+    -l|--log-level)    val "$@"; LOG_LEVEL="$2"; shift ;;
+    -p|--port)         val "$@"; PORT="$2"; shift ;;
+    -r|--restart)      RESTART="true" ;;
+    -s|--suffixes)      val "$@"; SUFFIXES="$2"; shift ;;
+    -u|--unmanaged)    UNMANAGED="true" ;;
+    -v|--verbose)      LOG_LEVEL="debug" ;;
+    help|-h|--help)    use; exit 0 ;;
+    -*)                err "unknown option: $1" ;;
+    *)                 args+=("$1") ;;
+  esac; shift; done; set -- "${args[@]}"
+  case "$1" in
+    deploy) shift; DEPLOY=main; [[ "$1" =~ ^(main|stage)$ ]] && DEPLOY="$1" && shift
+      if [[ $# -gt 0 ]]; then
+        [[ "$1" != config && "$1" != sync && "$1" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ && -f "./libs/$1/container.env" ]] || err "unknown library: $1"; DEPLOY="$DEPLOY/$1"; UNMANAGED="true"; shift
+      fi ;;
+    sync) [[ $# -eq 1 ]] || err "unexpected argument: $2"; shift; source ./container.env || source ../container.env || true ;;
+    *) if [[ $# -gt 0 ]]; then LIB="$1"; shift; fi ;;
+  esac; [[ $# -eq 0 ]] || err "unexpected argument: $1"
+}; LOCAL="./local"; LIB="config"; LOG_LEVEL="info"; PORT=""; RESTART="false"; UNMANAGED="false"; DEPLOY=""; SCRIPT="$(basename "$0")"; arg "$@"; pre;
 
 if [[ "$UNMANAGED" == "true" ]]; then
   case "$(uname -s)" in
@@ -94,8 +102,7 @@ fi
 log "container" "start"
 DOCKER_OPTIONS=()
 if [[ "$UNMANAGED" == "true" ]]; then
-    DOCKER_OPTIONS+=(--mount "type=volume,source=${SHARE_VOLUME},target=/share,volume-nocopy"
-      -p 445:445 -e "IP=${LOCAL_HOST}" -e "SHARE_HOST=${LOCAL_HOST}" -e "UNMANAGED=true")
+    DOCKER_OPTIONS+=(--mount "type=volume,source=${SHARE_VOLUME},target=/share,volume-nocopy" -p 445:445 -e "IP=${LOCAL_HOST}" -e "SHARE_HOST=${LOCAL_HOST}" -e "UNMANAGED=true")
     [[ -d "${LOCAL}/share" ]] && DOCKER_OPTIONS+=(--mount "type=bind,source=$(pwd)/${LOCAL#./}/share,target=/share-seed,readonly")
 elif [[ "$LIB" != "config" ]]; then
     DOCKER_OPTIONS+=(--mount "type=volume,source=${SHARE_VOLUME},target=/share,volume-nocopy")
@@ -139,15 +146,17 @@ else
 
   # Configure Local
   configuration() { local recipe="${1:-default}"; log "${DOCKER_CONTAINER} [${CONTAINER_ID:0:6}]" "$LIB::$recipe"
-    docker exec "$CONTAINER_ID" bash -c 'sudo $(sudo -u config env) PWD=/tmp/config --preserve-env=ID,HOST,IP,UNMANAGED \
+    docker exec -e "DEPLOY=${2:-}" "$CONTAINER_ID" bash -c 'sudo $(sudo -u config env) PWD=/tmp/config --preserve-env=ID,HOST,IP,UNMANAGED,DEPLOY \
       cinc-client -l '"$LOG_LEVEL"' --local-mode --config-option node_path=/tmp/nodes --config-option cookbook_path='"$LIBS"' '"$CONFIG"' -o '"$LIB::$recipe"''  || err "configuration: execution"
-  }; configuration
-  if [[ "$UNMANAGED" == "true" ]]; then LIB="share"; configuration; LIB="config"; configuration deploy; fi
+  }
+  if [[ "$UNMANAGED" == "true" ]]; then
+    configuration; LIB="share"; configuration; LIB="config"; configuration deploy "$DEPLOY"
+  else configuration default "$DEPLOY"; fi
 
   # Local Development and Reconfiguration
   if [[ -z "${SUFFIXES+x}" ]]; then if [[ "${LIB}" != "config" ]]; then SUFFIXES=("default"); else SUFFIXES=("repo"); fi; fi
 
-  while true; do echo -n "$LIB::${SUFFIXES[*]} or $LIB::"; read -r input || break; [[ -n "$input" ]] && read -ra SUFFIXES <<< "$input"
+  while true; do echo -n "$LIB::${SUFFIXES[*]} or $LIB::"; read -r input || break; [[ -n "$input" ]] && read -r -a SUFFIXES <<< "$input"
     files && (for s in "${SUFFIXES[@]}"; do configuration "$s"; done)
 
     if [[ "${RESTART}" == "true" ]]; then

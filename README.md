@@ -68,7 +68,7 @@ Proxmox-GitOps standardizes infrastructure provisioning and establishes a common
 
 - **Complexity:** Self-containment introduces additional complexity to enable automated bootstrapping and consistent deployment behavior across local development and production environments.
 
-- **Git as State Engine:** Dynamically generated repositories represent the deployment state and may be recreated during provisioning. The composite monorepository allows the entire infrastructure definition to be versioned independently of individual repository lifecycles.
+- **Git as State Engine:** Uses Git as a state engine rather than for versioning in volatile, stateless contexts. Monorepository representation, however, encapsulates the entire infrastructure as a self-contained asset suited for version control.
 
 - **Automation vs. API Token Restriction:** Since Proxmox VE 9, stricter privilege separation prevents API tokens from creating privileged containers with mounts. Automation capabilities, however, are mainly within the root user context. As a consequence, root user-based API access is used for Proxmox VE authentication.
 
@@ -78,7 +78,7 @@ Proxmox-GitOps standardizes infrastructure provisioning and establishes a common
 
 - Docker
 - Proxmox VE 8.4-9.3
-- See [Getting Started](docs/reference/CONFIGURATION.md#getting-started) and [Wiki](https://github.com/stevius10/Proxmox-GitOps/wiki) for recommendations
+- See [Getting Started](docs/reference/CONFIGURATION.md#getting-started) and [Wiki](https://github.com/stevius10/Proxmox-GitOps/wiki) for further information.
 
 ### Deployment
 
@@ -90,14 +90,12 @@ Proxmox-GitOps standardizes infrastructure provisioning and establishes a common
 
 - Run [`./local/run.sh`](local/run.sh) to spin up the local Docker environment.
 
-  - If [`auto.deploy`](local/config.json) is `true`, **Proxmox-GitOps** will be deployed as `config` container, and from there subsequently deploys the [container libraries](libs).
+  - Accept the [Pull Request](http://localhost:8080/main/config) to deploy **Proxmox-GitOps** (`config`) on Proxmox VE.
 
-    - Adjust [`auto.stage`](local/config.json) to override the automatic deployment stage.
+  - From there, accept the respective Pull Requests to deploy the [container libraries](libs).
 
-  - If [`auto.deploy`](local/config.json) is `false`, the container deployment must be triggered manually:
+- Alternatively, run `./local/run.sh deploy` to deploy the entire infrastructure automatically.
 
-    - Accept the Pull Request at `http://localhost:8080/main/config` to run the deployment pipeline. 
-       
 <p align="center"><br>
   <a href="docs/img/nutshell.png" target="_blank" rel="noopener noreferrer">
     <img src="docs/img/nutshell.png" alt="In a nutshell" width="600px" />

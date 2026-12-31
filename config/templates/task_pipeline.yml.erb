@@ -1,7 +1,14 @@
 name: ruby
 
 on:
+<% if @repo == 'deploy' -%>
+  workflow_dispatch:
+    inputs:
+      deploy: { type: string, required: true }
+<% else -%>
   workflow_dispatch: {}
+<% end -%>
+
 <% if @cron && !@cron.empty? %>
   schedule:
     - cron: '<%= @cron %>'
@@ -45,4 +52,5 @@ jobs:
         working-directory: task
         env:
           RUBYLIB: ${{ github.workspace }}/task/libraries
+          <% if @repo == 'deploy' %>DEPLOY: ${{ github.event.inputs.deploy }}<% end %>
         run: ruby <%= @script || 'default.rb' %>

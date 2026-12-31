@@ -23,10 +23,6 @@ password  = (node.run_state['user_password'] ||= Env.get(self, 'user_password'))
 
 end
 
-ruby_block "config_main_auto" do block do
-    Env.dump(self, ['auto'], owner: Default.main)
-end end
-
 ruby_block "config_#{node['git']['org']['tasks']}_dependencies" do
   block do
     node['runner']['dependencies'].each do |addr|
